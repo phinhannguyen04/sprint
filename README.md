@@ -10,7 +10,7 @@ Devlane helps you organize work in workspaces and projects: track issues, assign
 
 You can run Devlane in two ways:
 
-- **Self-hosted** — Run the API and UI on your own infrastructure. You need PostgreSQL, Redis, and optionally RabbitMQ and MinIO (see the API and UI READMEs for environment variables and setup).
+- **Self-hosted** — Run the API and UI on your own infrastructure. You need Oracle, and optionally Redis, RabbitMQ and MinIO (see the API and UI READMEs for environment variables and setup).
 - **From source** — Clone the repo and run the API and UI for local development or your own deployment.
 
 | Method        | Notes |
@@ -64,9 +64,9 @@ Instance administrators can manage workspaces and instance settings from the ins
 
 ## Local development
 
-1. **API** — From the `apps/api` directory, copy `.env.example` to `.env`, set your PostgreSQL and Redis (and optional RabbitMQ/MinIO) settings, run migrations, then start the server (see `apps/api/README.md`).
+1. **API** — `docker compose up -d oracle`, create the app user once (see `apps/api-dotnet/MIGRATION.md`), then run `dotnet run --project src/Devlane.Api` from `apps/api-dotnet`. Migrations run automatically.
 2. **UI** — From the `apps/web` directory, run `npm install` and `npm run dev`. Point the UI at your local API using the configured base URL.
-3. **First run** — Complete instance setup in the browser (create admin account, then create a workspace and project), or run `go run ./cmd/api seed` from `apps/api` to populate a demo user, workspace, project, and sample work items in one step (see [CONTRIBUTING](CONTRIBUTING.md)).
+3. **First run** — Complete instance setup in the browser (create the admin account, then a workspace and project).
 
 For contribution workflow and code style, see [CONTRIBUTING](CONTRIBUTING.md) if present.
 
@@ -74,10 +74,8 @@ For contribution workflow and code style, see [CONTRIBUTING](CONTRIBUTING.md) if
 
 ## Built with
 
-[![Go](https://img.shields.io/badge/Go-00ADD8?style=for-the-badge&logo=go&logoColor=white)](https://go.dev/)
-[![Gin](https://img.shields.io/badge/Gin-008ECF?style=for-the-badge&logo=go&logoColor=white)](https://gin-gonic.com/)
-[![GORM](https://img.shields.io/badge/GORM-000000?style=for-the-badge&logo=go&logoColor=white)](https://gorm.io/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![.NET](https://img.shields.io/badge/.NET-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
+[![Oracle](https://img.shields.io/badge/Oracle-F80000?style=for-the-badge)](https://www.oracle.com/database/)
 [![Redis](https://img.shields.io/badge/Redis-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://redis.io/)
 [![RabbitMQ](https://img.shields.io/badge/RabbitMQ-FF6600?style=for-the-badge&logo=rabbitmq&logoColor=white)](https://www.rabbitmq.com/)
 [![MinIO](https://img.shields.io/badge/MinIO-C72E49?style=for-the-badge&logo=minio&logoColor=white)](https://min.io/)
@@ -93,7 +91,7 @@ For contribution workflow and code style, see [CONTRIBUTING](CONTRIBUTING.md) if
 
 ## Documentation
 
-- **API** — See `apps/api/README.md` for setup, env vars, and running the server.
+- **API** — See `apps/api-dotnet/MIGRATION.md` for setup, env vars, and running the server.
 - **UI** — See `apps/web/README.md` for front-end setup and scripts.
 
 ---

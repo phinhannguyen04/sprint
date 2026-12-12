@@ -51,17 +51,27 @@ export function IssueAttachmentsPanel({
                   issueId,
                   { name: file.name, size: file.size, type: file.type },
                 );
-                // Upload file to the presigned URL
-                const formData = new FormData();
-                Object.entries(resp.upload_data.fields ?? {}).forEach(([k, v]) =>
-                  formData.append(k, v),
-                );
-                formData.append('file', file);
-                const uploadResp = await fetch(resp.upload_data.url, {
-                  method: 'POST',
-                  body: formData,
-                  credentials: 'omit',
-                });
+                // Upload file to the presigned URL (PUT with raw body, or POST form for the Go API)
+                let uploadResp: Response;
+                if (resp.upload_data.method === 'PUT') {
+                  uploadResp = await fetch(resp.upload_data.url, {
+                    method: 'PUT',
+                    headers: resp.upload_data.headers ?? { 'Content-Type': file.type },
+                    body: file,
+                    credentials: 'omit',
+                  });
+                } else {
+                  const formData = new FormData();
+                  Object.entries(resp.upload_data.fields ?? {}).forEach(([k, v]) =>
+                    formData.append(k, v),
+                  );
+                  formData.append('file', file);
+                  uploadResp = await fetch(resp.upload_data.url, {
+                    method: 'POST',
+                    body: formData,
+                    credentials: 'omit',
+                  });
+                }
                 if (!uploadResp.ok) throw new Error(`Upload failed: ${uploadResp.status}`);
                 await issueService.confirmAttachmentUpload(
                   workspaceSlug,

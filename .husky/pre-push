@@ -3,6 +3,6 @@ set -e
 
 echo "🚀 pre-push: UI typecheck + API tests..."
 npm --prefix apps/web run typecheck
-(cd apps/api && go test ./...)
+dotnet test apps/api-dotnet/tests/Devlane.Api.Tests
 
 echo "✅ pre-push OK"

@@ -272,7 +272,13 @@ export const issueService = {
     file: { name: string; size: number; type: string },
   ): Promise<{
     asset_id: string;
-    upload_data: { url: string; fields: Record<string, string> };
+    upload_data: {
+      url: string;
+      fields: Record<string, string>;
+      /** 'PUT' (ASP.NET API: presigned PUT) or omitted (Go API: presigned POST form). */
+      method?: 'PUT' | 'POST';
+      headers?: Record<string, string>;
+    };
     attachment: IssueAttachmentApiResponse;
   }> {
     const { data } = await apiClient.post(

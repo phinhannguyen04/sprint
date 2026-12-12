@@ -11,5 +11,4 @@ export default {
   },
   'apps/web/**/*.{css,json,md}': (files) =>
     files.length ? [`npm --prefix apps/web exec -- prettier --write ${files.join(' ')}`] : [],
-  'apps/api/**/*.go': (files) => (files.length ? [`gofmt -w ${files.join(' ')}`] : []),
 };
