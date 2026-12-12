@@ -1,5 +1,4 @@
-using Devlane.Api.Security;
-using Xunit;
+using Devlane.Application.Common.Security;
 
 namespace Devlane.Api.Tests;
 

@@ -75,7 +75,7 @@ Closes #
 
 - [ ] PR title follows Conventional Commits and is ≤ 100 chars
 - [ ] Trailing slashes on new routes match neighboring routes
-- [ ] New env vars documented in `Config/AppConfig.cs`
+- [ ] New env vars documented in `Common/AppConfig.cs` (Devlane.Application)
 - [ ] New instance settings reachable from the admin UI
 - [ ] No `--no-verify` bypass
 - [ ] Acceptance criteria from the linked issue are all met

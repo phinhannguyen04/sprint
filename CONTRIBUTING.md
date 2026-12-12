@@ -63,8 +63,8 @@ You remain responsible for everything you submit: understand the change, make su
 
 ## Database migrations
 
-- Add `apps/api-dotnet/src/Devlane.Api/Migrations/NNNNNN_<name>.up.sql` (Oracle SQL); never edit a merged migration.
-- Migrations are applied automatically at startup by `database.RunMigrations`.
+- Add `apps/api-dotnet/src/Devlane.Infrastructure/Migrations/NNNNNN_<name>.up.sql` (Oracle SQL); never edit a merged migration.
+- Migrations are applied automatically at startup by `Migrator`.
 - Never edit a migration after it has been merged — add a new one.
 
 ## Reporting bugs & requesting features

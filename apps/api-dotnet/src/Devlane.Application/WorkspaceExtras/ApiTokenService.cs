@@ -1,0 +1,40 @@
+using Devlane.Application.Workspaces;
+using Devlane.Domain.Users;
+using Devlane.Domain.Workspaces;
+
+namespace Devlane.Application.WorkspaceExtras;
+
+/// <summary>User API tokens and workspace service tokens (Go: ApiTokenStore + WorkspaceService token methods).</summary>
+public sealed class ApiTokenService(IApiTokenStore tokens, IWorkspaceStore ws)
+{
+    public Task<IReadOnlyList<ApiToken>> ListMineAsync(Guid userId, CancellationToken ct) => tokens.ListByUserAsync(userId, ct);
+
+    public Task<string> CreateMineAsync(Guid userId, string label, string? description, DateTime? expiredAt, CancellationToken ct) =>
+        tokens.CreateAsync(userId, null, label, description, expiredAt, ct);
+
+    public async Task<bool> RevokeMineAsync(Guid id, Guid userId, CancellationToken ct) => await tokens.DeleteAsync(id, userId, ct);
+
+    /// <summary>NotFound for an unknown slug; Forbidden for non-members and non-admins (Go: requireAdmin).</summary>
+    private async Task<Workspace> AdminWorkspaceAsync(string slug, Guid userId, CancellationToken ct)
+    {
+        var w = await ws.GetBySlugAsync(slug, ct) ?? throw new WorkspaceException(WsError.NotFound);
+        var role = await ws.GetMemberRoleAsync(w.Id, userId, ct);
+        if (role is null || role < Roles.Admin) throw new WorkspaceException(WsError.Forbidden);
+        return w;
+    }
+
+    public async Task<IReadOnlyList<ApiToken>> ListWorkspaceAsync(string slug, Guid userId, CancellationToken ct) =>
+        await tokens.ListByWorkspaceAsync((await AdminWorkspaceAsync(slug, userId, ct)).Id, ct);
+
+    public async Task<string> CreateWorkspaceAsync(string slug, Guid userId, string label, string? description, DateTime? expiredAt, CancellationToken ct)
+    {
+        var w = await AdminWorkspaceAsync(slug, userId, ct);
+        return await tokens.CreateAsync(userId, w.Id, label, description, expiredAt, ct);
+    }
+
+    public async Task RevokeWorkspaceAsync(string slug, Guid tokenId, Guid userId, CancellationToken ct)
+    {
+        var w = await AdminWorkspaceAsync(slug, userId, ct);
+        if (!await tokens.DeleteByWorkspaceAsync(tokenId, w.Id, ct)) throw new ExtrasException(ExError.TokenNotFound);
+    }
+}

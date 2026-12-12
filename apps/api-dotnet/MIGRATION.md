@@ -3,8 +3,7 @@
 Status: foundation + vertical slice. The Go API has been removed (see git history for `apps/api`).
 
 ## Status
-All 283 Go routes have an ASP.NET equivalent (`dotnet run --project src/Devlane.Api -- --routes` prints the route table). 21 Oracle migrations (000001-000098) apply cleanly on an empty schema. Features live in
-`src/Devlane.Api/Features/*` (auto-discovered `IFeature`). Tests: `dotnet test tests/Devlane.Api.Tests` (Go<->.NET bcrypt/AES-GCM compatibility).
+All 283 Go routes have an ASP.NET equivalent (`dotnet run --project src/Devlane.Api -- --routes` prints the route table). 21 Oracle migrations (000001-000098) apply cleanly on an empty schema. The code is split into `Domain`, `Application`, `Infrastructure` and `Api` projects under `src/` (`Devlane.slnx`); see the root `CLAUDE.md`. Tests: `dotnet test tests/Devlane.Api.Tests` (Go<->.NET bcrypt/AES-GCM compatibility).
 
 ## Verified with apps/web
 27 main screens load against this API (headless Chromium, fresh Oracle schema, no API errors). `apps/web/.env`: VITE_API_BASE_URL=http://localhost:8080.
@@ -18,7 +17,7 @@ All 283 Go routes have an ASP.NET equivalent (`dotnet run --project src/Devlane.
 - Data in an existing Postgres (Go) deployment is not migrated to Oracle.
 
 ## Library mapping
-Gin->ASP.NET Core | GORM->Dapper+Oracle.ManagedDataAccess.Core | golang-migrate->Data/Migrator.cs |
+Gin->ASP.NET Core | GORM->Dapper+Oracle.ManagedDataAccess.Core | golang-migrate->Infrastructure/Persistence/Migrator.cs |
 go-redis->StackExchange.Redis | amqp091->RabbitMQ.Client | minio-go->AWSSDK.S3 | godotenv->DotNetEnv |
 x/crypto bcrypt->BCrypt.Net-Next | excelize->ClosedXML | SMTP->MailKit (these last four are referenced, not yet used)
 

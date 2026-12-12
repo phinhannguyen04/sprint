@@ -1,7 +1,8 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
-WORKDIR /src
-COPY src/Devlane.Api/ ./
-RUN dotnet publish -c Release -o /out
+WORKDIR /repo
+COPY Directory.Build.props Directory.Packages.props ./
+COPY src/ ./src/
+RUN dotnet publish src/Devlane.Api -c Release -o /out
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app

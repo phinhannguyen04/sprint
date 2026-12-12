@@ -34,7 +34,7 @@ Closes #
 <!-- Tick all that apply. -->
 - [ ] API (`apps/api-dotnet/`)
 - [ ] UI (`apps/web/`)
-- [ ] Database migration (`apps/api-dotnet/src/Devlane.Api/Migrations/`)
+- [ ] Database migration (`apps/api-dotnet/src/Devlane.Infrastructure/Migrations/`)
 - [ ] Background jobs (RabbitMQ / queue)
 - [ ] Instance settings / Admin UI
 - [ ] Infra / Docker / CI
@@ -52,7 +52,7 @@ Closes #
 ## Database / migrations
 
 <!-- Required if you added a migration. Otherwise: "No schema changes". -->
-- [ ] Added `apps/api-dotnet/src/Devlane.Api/Migrations/NNNNNN_<name>.up.sql`
+- [ ] Added `apps/api-dotnet/src/Devlane.Infrastructure/Migrations/NNNNNN_<name>.up.sql`
 - [ ] Migration is idempotent / safe to re-run on a fresh DB
 - [ ] Migration applied cleanly via `database.RunMigrations` on startup
 
@@ -81,7 +81,7 @@ Closes #
 ## Rollout notes
 
 <!-- Anything reviewers / deployer needs to know:
-     - new env var? document default in apps/api-dotnet/src/Devlane.Api/Config/AppConfig.cs and here
+     - new env var? document default in apps/api-dotnet/src/Devlane.Application/Common/AppConfig.cs and here
      - new instance_settings field? note where it's edited in the admin UI
      - feature flag / gating? say so
      - data backfill required after deploy? say so
@@ -98,5 +98,5 @@ Closes #
 - [ ] PR title follows Conventional Commits and is ≤ 100 chars
 - [ ] Hooks ran cleanly (no `--no-verify` bypass)
 - [ ] Trailing slashes on new routes match the surrounding pattern
-- [ ] New env vars added to `Config/AppConfig.cs` and documented above
+- [ ] New env vars added to `Common/AppConfig.cs` (Devlane.Application) and documented above
 - [ ] No secrets, tokens, or `.env` values committed

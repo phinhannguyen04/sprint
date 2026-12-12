@@ -68,15 +68,25 @@ Don't bypass with `--no-verify` — fix the underlying lint/type/test failure in
 
 ## Backend architecture (`apps/api-dotnet/`)
 
-ASP.NET Core (.NET 10) + Dapper + Oracle. Entry point `src/Devlane.Api/Program.cs`.
+ASP.NET Core (.NET 10) + Dapper + Oracle, in four Clean Architecture projects (`Devlane.slnx`). Entry point `src/Devlane.Api/Program.cs`.
 
-- **Layering**: endpoints (thin) → service (rules, membership checks) → store (Dapper only).
-- **Features**: each slice lives in `Features/<Name>/` and implements `IFeature`; they are auto-discovered. Shared auth/workspace code is in `Auth/`, `Stores/`, `Services/`, `Endpoints/`.
+| Project | Holds | May reference |
+| --- | --- | --- |
+| `Devlane.Domain` | Entities and their JSON shape | nothing |
+| `Devlane.Application` | Services (rules, membership checks), exceptions, `I…Store` and other interfaces | Domain |
+| `Devlane.Infrastructure` | Dapper stores, migrations, Oracle, Redis, RabbitMQ, S3, SMTP, HTTP clients | Application, Domain |
+| `Devlane.Api` | Controllers (thin), request contracts, authentication, composition root | all |
+
+- `ArchitectureTests` enforces the dependency direction. SQL belongs in `Infrastructure/Persistence`; a service that needs a library or external API gets an interface in Application and an implementation in Infrastructure.
+- Each project is organised by feature folder; one type per file, namespace matching the folder.
+- **Registration**: services in `Application/DependencyInjection.cs`, stores and adapters in `Infrastructure/DependencyInjection.cs`. Controllers are picked up by `AddControllers`/`MapControllers`.
+- **Controllers** (`Controllers/<Feature>/`): one per resource, attribute routes written in full (with their trailing slash), services injected through the constructor, actions return `IResult`. Helpers shared by a feature's controllers sit in its `…ControllerBase`. Model-state auto-400 and ProblemDetails are switched off to keep the `{"error": "..."}` contract, so actions validate input themselves.
+- Package versions live in `Directory.Packages.props`; shared build settings in `Directory.Build.props`.
 - **Contract**: snake_case JSON, errors as `{"error": "..."}`, trailing slashes are intentional.
-- **Migrations**: `Migrations/NNNNNN_<name>.up.sql`, embedded and applied at startup; statements separated by a line with only `/`. Never edit a merged migration.
+- **Migrations**: `src/Devlane.Infrastructure/Migrations/NNNNNN_<name>.up.sql`, embedded and applied at startup; statements separated by a line with only `/`. Never edit a merged migration.
 - **Oracle rules**: ids are `VARCHAR2(36)` and must be bound as strings (ODP.NET cannot bind `Guid`); booleans are `NUMBER(1)`; `''` is NULL; `uid`, `role`, `key`, `comment`, `access`, `size` and similar are reserved as bind/column names; strings over 4000 chars bound to CLOB need `ClobParam`.
 - **Optional infra is optional**: Redis, RabbitMQ and MinIO failures only log warnings.
-- New env vars: add to `Config/AppConfig.cs`. A `.env` file overrides shell env vars.
+- New env vars: add to `src/Devlane.Application/Common/AppConfig.cs`. A `.env` file overrides shell env vars.
 
 ## Frontend architecture (`apps/web/`)
 
@@ -105,5 +115,5 @@ src/
 
 ## Working with this repo
 
-- When adding an API endpoint, the change usually touches: the feature folder in `apps/api-dotnet` (model → store → service → endpoints) → corresponding service in `apps/web/src/services/` → web consumer.
+- When adding an API endpoint, the change usually touches: the feature folders in `apps/api-dotnet` (Domain entity → Application store interface and service → Infrastructure store → Api controller, plus DI registration) → corresponding service in `apps/web/src/services/` → web consumer.
 - Trailing slashes in routes matter — the web app's services expect them. Add both `/path` and `/path/` only when the existing handler does (see `issueViewHandler.AddFavorite` for the pattern).

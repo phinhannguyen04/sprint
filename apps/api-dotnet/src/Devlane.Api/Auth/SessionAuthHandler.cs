@@ -1,29 +1,15 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
-using Devlane.Api.Features.WorkspaceExtras;
-using Devlane.Api.Models;
-using Devlane.Api.Services;
-using Devlane.Api.Stores;
+using Devlane.Application.Auth;
+using Devlane.Application.Common.Security;
+using Devlane.Application.Users;
+using Devlane.Application.WorkspaceExtras;
+using Devlane.Application.Workspaces;
+using Devlane.Domain.Users;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 
 namespace Devlane.Api.Auth;
-
-public static class SessionAuth
-{
-    public const string Scheme = "Session";
-    public const string CookieName = "session_id";
-    public const string UserItemKey = "user";
-
-    public static User? GetUser(this HttpContext c) => c.Items[UserItemKey] as User;
-
-    public static string SessionKey(HttpContext c)
-    {
-        if (c.Request.Cookies.TryGetValue(CookieName, out var k) && k != "") return k;
-        var h = c.Request.Headers.Authorization.ToString();
-        return h.Length > 7 && h.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? h[7..].Trim() : "";
-    }
-}
 
 /// <summary>
 /// Port of middleware.RequireAuth. Order: session cookie; then the Authorization Bearer value, first as an API token
@@ -33,7 +19,7 @@ public static class SessionAuth
 /// </summary>
 public sealed class SessionAuthHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder, AuthService auth,
-    ApiTokenStore apiTokens, UserStore users, WorkspaceStore workspaces)
+    IApiTokenStore apiTokens, IUserStore users, IWorkspaceStore workspaces)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     private const string ScopeDeniedKey = "token_scope_denied";
@@ -58,7 +44,7 @@ public sealed class SessionAuthHandler(
         if (h.Length > 7 && h.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
         {
             var bearer = h[7..].Trim();
-            var tok = bearer == "" ? null : await apiTokens.GetActiveByHashAsync(ApiTokenStore.HashToken(bearer), ct);
+            var tok = bearer == "" ? null : await apiTokens.GetActiveByHashAsync(ApiTokenHasher.HashToken(bearer), ct);
             var tokUser = tok is null ? null : await users.GetByIdAsync(tok.UserId, ct);
             if (tok is not null && tokUser is { IsActive: true })
             {
