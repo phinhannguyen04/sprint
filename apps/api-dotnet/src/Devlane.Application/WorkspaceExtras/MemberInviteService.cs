@@ -113,7 +113,7 @@ public sealed class MemberInviteService(WorkspaceService wsSvc, IMemberInviteSto
         {
             await mailer.SendWorkspaceInviteAsync(inv, w, ct);
         }
-        catch { /* best effort, like the queue publish in Go */ }
+        catch { /* best effort */ }
         return inv;
     }
 

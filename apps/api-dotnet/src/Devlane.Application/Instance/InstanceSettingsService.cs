@@ -204,7 +204,7 @@ public sealed class InstanceSettingsService(IInstanceSettingStore store, IInstan
                 {
                     await d(key);
                 }
-                catch { /* stale client preferable to a 500 (as Go) */ }
+                catch { /* a stale client is better than a 500 */ }
             }
         }
         return DecryptSecrets(key, value);

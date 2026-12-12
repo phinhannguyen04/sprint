@@ -329,7 +329,7 @@ public sealed class ViewsPagesService(IViewsPagesStore st, WorkspaceService wss,
         {
             await st.CreateVersionAsync(new PageVersion { PageId = pageId, WorkspaceId = ws, OwnedById = userId, DescriptionHtml = html, DescriptionStripped = StripHtml(html) }, ct);
         }
-        catch (Exception e) when (e is not OperationCanceledException) { /* best-effort, as in Go */ }
+        catch (Exception e) when (e is not OperationCanceledException) { /* best effort */ }
     }
 
     /// <summary>Cập nhật thông tin của trang.</summary>

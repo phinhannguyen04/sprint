@@ -72,15 +72,18 @@ ASP.NET Core (.NET 10) + Dapper + Oracle, in four Clean Architecture projects (`
 
 | Project | Holds | May reference |
 | --- | --- | --- |
-| `Devlane.Domain` | Entities and their JSON shape | nothing |
-| `Devlane.Application` | Services (rules, membership checks), exceptions, `I…Store` and other interfaces | Domain |
+| `Devlane.Domain` | Entities | nothing |
+| `Devlane.Application` | Services (rules, membership checks), response records and their mappings, exceptions, `I…Store` and other interfaces | Domain |
 | `Devlane.Infrastructure` | Dapper stores, migrations, Oracle, Redis, RabbitMQ, S3, SMTP, HTTP clients | Application, Domain |
-| `Devlane.Api` | Controllers (thin), request contracts, authentication, composition root | all |
+| `Devlane.Api` | Controllers (thin), request contracts, model binders, error filters, authentication, composition root | all |
 
 - `ArchitectureTests` enforces the dependency direction. SQL belongs in `Infrastructure/Persistence`; a service that needs a library or external API gets an interface in Application and an implementation in Infrastructure.
 - Each project is organised by feature folder; one type per file, namespace matching the folder.
 - **Registration**: services in `Application/DependencyInjection.cs`, stores and adapters in `Infrastructure/DependencyInjection.cs`. Controllers are picked up by `AddControllers`/`MapControllers`.
-- **Controllers** (`Controllers/<Feature>/`): one per resource, attribute routes written in full (with their trailing slash), services injected through the constructor, actions return `IResult`. Helpers shared by a feature's controllers sit in its `…ControllerBase`. Model-state auto-400 and ProblemDetails are switched off to keep the `{"error": "..."}` contract, so actions validate input themselves.
+- **Controllers** (`Controllers/<Feature>/`): one per resource, attribute routes written in full (with their trailing slash), services injected through the constructor, actions return `IResult`. Every controller base derives from `ApiControllerBase`; helpers shared by a feature's controllers sit in its `…ControllerBase`. Model-state auto-400 and ProblemDetails are switched off to keep the `{"error": "..."}` contract, so actions validate input themselves.
+- **Input**: request bodies are records in `Contracts/<Feature>/`, bound with `[JsonBody]` (null when unreadable); GUID route parameters are `[RouteGuid("Invalid … ID")] Guid`.
+- **Output**: entities are never serialized directly. Return a `…Response` record (`entity.ToResponse()`, mapped in `<Feature>ResponseMappings`), naming every property with `[JsonPropertyName]`.
+- **Errors**: services throw `ServiceException<TCode>` (or a specific exception); the `[…Errors]` filter on an action (`Api/Errors/`) turns it into the response. Do not wrap actions in try/catch.
 - Package versions live in `Directory.Packages.props`; shared build settings in `Directory.Build.props`.
 - **Contract**: snake_case JSON, errors as `{"error": "..."}`, trailing slashes are intentional.
 - **Migrations**: `src/Devlane.Infrastructure/Migrations/NNNNNN_<name>.up.sql`, embedded and applied at startup; statements separated by a line with only `/`. Never edit a merged migration.

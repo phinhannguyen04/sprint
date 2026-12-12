@@ -77,7 +77,7 @@ public sealed class ChatService(IDirectMessageStore dm, WorkspaceService wss, IW
         {
             await dm.MarkThreadReadAsync(w, userId, peerId, ct);
         }
-        catch (Exception) { /* best effort, as in Go */ }
+        catch (Exception) { /* best effort */ }
         return msgs;
     }
 
