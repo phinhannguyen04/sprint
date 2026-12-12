@@ -18,22 +18,8 @@ using Microsoft.Extensions.Logging;
 namespace Devlane.Api.Controllers.Notifications;
 
 /// <summary>Notifications inbox, workspace/project notification preferences, analytics, SSE events, 1:1 chat and health probes.</summary>
-public abstract class NotificationsAnalyticsControllerBase : ControllerBase
+public abstract class NotificationsAnalyticsControllerBase : ApiControllerBase
 {
-    /// <summary>Trả về lỗi JSON với mã trạng thái.</summary>
-    protected static IResult Er(int status, string msg) => ApiResults.Err(status, msg);
-    /// <summary>Đọc body JSON thành kiểu T, null nếu không hợp lệ.</summary>
-    protected static async Task<T?> Body<T>(HttpContext c) where T : class
-    {
-        try
-        {
-            return await c.Request.ReadFromJsonAsync<T>(c.RequestAborted);
-        }
-        catch (Exception e) when (e is JsonException or BadHttpRequestException or InvalidOperationException)
-        {
-            return null;
-        }
-    }
     /// <summary>Trả về lỗi 400 kèm chi tiết.</summary>
     protected static IResult Invalid(string detail) => Results.Json(new { error = "Invalid request", detail }, statusCode: 400);
     /// <summary>Escape một ô CSV và chặn công thức độc hại (CSV injection).</summary>
@@ -69,18 +55,6 @@ public abstract class NotificationsAnalyticsControllerBase : ControllerBase
             await c.Response.WriteAsync(content, c.RequestAborted);
         }
     }
-    /// <summary>Shared shape of the single-notification actions: validate the id, apply, 204.</summary>
-    protected static async Task<IResult> Op(HttpContext c, string id, Func<Guid, Guid, CancellationToken, Task> act)
-    {
-        if (!Guid.TryParse(id, out var nid))
-        {
-            return Er(400, "Invalid notification ID");
-        }
-        await act(nid, c.Me().Id, c.RequestAborted);
-        return Results.NoContent();
-    }
-    public sealed record SnoozeBody(DateTimeOffset? Until);
-    public sealed record ChatBody(string? Body);
     /// <summary>Lấy id workspace mà người gọi là thành viên.</summary>
     protected static async Task<Guid> WorkspaceForMember(WorkspaceService w, string slug, HttpContext c) =>
         (await w.GetWithRoleAsync(slug, c.Me().Id, c.RequestAborted)).Workspace.Id;

@@ -39,7 +39,7 @@ public sealed class AccountStore(IDbConnectionFactory db) : IAccountStore
         return id;
     }
 
-    /// <summary>Full-row update equivalent of GORM Save for the mutable profile/account columns.</summary>
+    /// <summary>Cập nhật toàn bộ các cột hồ sơ và tài khoản được phép đổi.</summary>
     public async Task UpdateUserAsync(User u, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);

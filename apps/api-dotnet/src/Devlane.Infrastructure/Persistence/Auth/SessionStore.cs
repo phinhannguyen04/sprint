@@ -4,7 +4,7 @@ using Devlane.Application.Auth;
 
 namespace Devlane.Infrastructure.Persistence.Auth;
 
-/// <summary>Sessions use the same JSON shape as the Go service ({"user_id": "..."}) so both backends can share a table.</summary>
+/// <summary>Phiên được lưu dạng JSON {"user_id": "..."}; giữ nguyên để phiên đã lưu vẫn dùng được.</summary>
 public sealed class SessionStore(IDbConnectionFactory db) : ISessionStore
 {
 

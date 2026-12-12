@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Devlane.Application.Common;
 using Devlane.Application.Common.Interfaces;
 using Devlane.Application.Projects;
 using Devlane.Application.Workspaces;
@@ -8,7 +9,7 @@ using Devlane.Domain.Workspaces;
 
 namespace Devlane.Application.Integrations;
 
-/// <summary>Port of service.ExportService; the workbook is built with ClosedXML (Go used excelize).</summary>
+/// <summary>Xuất work item ra Excel bằng ClosedXML.</summary>
 public sealed class ExportService(IImportExportStore store, WorkspaceService wss, ProjectService projects, IStateStore states, ISpreadsheetWriter spreadsheets)
 {
     private const int PageSize = 500;
@@ -20,13 +21,13 @@ public sealed class ExportService(IImportExportStore store, WorkspaceService wss
         {
             return (await wss.GetWithRoleAsync(slug, userId, ct)).Workspace;
         }
-        catch (WorkspaceException e) when (e.Code == WsError.NotFound)
+        catch (ServiceException<WsError> e) when (e.Code == WsError.NotFound)
         {
-            throw new ExportException(ExpError.Workspace);
+            throw new ServiceException<ExpError>(ExpError.Workspace);
         }
-        catch (WorkspaceException)
+        catch (ServiceException<WsError>)
         {
-            throw new ExportException(ExpError.Forbidden);
+            throw new ServiceException<ExpError>(ExpError.Forbidden);
         }
     }
 
@@ -36,7 +37,7 @@ public sealed class ExportService(IImportExportStore store, WorkspaceService wss
         var w = await MemberAsync(slug, userId, ct);
         if (projectIds.Count == 0)
         {
-            throw new ExportException(ExpError.NoProjects);
+            throw new ServiceException<ExpError>(ExpError.NoProjects);
         }
         var projs = new List<Project>();
         foreach (var pid in projectIds)
@@ -45,9 +46,9 @@ public sealed class ExportService(IImportExportStore store, WorkspaceService wss
             {
                 projs.Add((await projects.GetWithRoleAsync(slug, pid, userId, ct)).Project);
             }
-            catch (ProjectException)
+            catch (ServiceException<ProjectError>)
             {
-                throw new ExportException(ExpError.ProjectNotFound);
+                throw new ServiceException<ExpError>(ExpError.ProjectNotFound);
             }
         }
         var data = await BuildWorkbookAsync(projs, ct);

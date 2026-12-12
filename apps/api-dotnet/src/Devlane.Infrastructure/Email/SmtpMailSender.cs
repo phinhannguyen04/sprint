@@ -73,7 +73,7 @@ public sealed class SmtpMailSender(ISmtpSettingsProvider settings, ILogger<SmtpM
     /// <summary>Bỏ ký tự xuống dòng để chống chèn header email.</summary>
     private static string Sanitize(string s) => s.Replace("\r", "").Replace("\n", "");
 
-    /// <summary>Parses exactly one mailbox; rejects whitespace/control chars/quotes/delimiters in the address (mirrors Go parseAddress).</summary>
+    /// <summary>Phân tích đúng một địa chỉ email; từ chối khoảng trắng, ký tự điều khiển, dấu nháy và ký tự phân tách.</summary>
     public static MailboxAddress? ParseAddress(string s)
     {
         if (!MailboxAddress.TryParse(s.Trim(), out var a))

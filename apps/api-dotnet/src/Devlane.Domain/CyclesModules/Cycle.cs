@@ -1,9 +1,8 @@
 using System.Text.Json.Nodes;
-using Devlane.Domain.Common;
 
 namespace Devlane.Domain.CyclesModules;
 
-/// <summary>Port of model.Cycle.</summary>
+/// <summary>Cycle của project.</summary>
 public sealed class Cycle
 {
     public Guid Id { get; set; }
@@ -42,44 +41,5 @@ public sealed class Cycle
         {
             return false;
         }
-    }
-
-    /// <summary>Chuyển cycle thành object JSON để trả về client.</summary>
-    public Dictionary<string, object?> ToJson()
-    {
-        var d = new Dictionary<string, object?> { ["id"] = Id, ["name"] = Name };
-        ProjectJson.Put(d, "description", Description);
-        if (StartDate is { } s)
-        {
-            d["start_date"] = ProjectJson.U(s);
-        }
-        if (EndDate is { } e)
-        {
-            d["end_date"] = ProjectJson.U(e);
-        }
-        d["status"] = Status ?? "";
-        d["project_id"] = ProjectId;
-        d["workspace_id"] = WorkspaceId;
-        if (IssueCount != 0)
-        {
-            d["issue_count"] = IssueCount;
-        }
-        d["created_at"] = ProjectJson.U(CreatedAt);
-        d["updated_at"] = ProjectJson.U(UpdatedAt);
-        ProjectJson.Put(d, "created_by_id", CreatedById);
-        d["owned_by_id"] = OwnedById;
-        ProjectJson.Put(d, "updated_by_id", UpdatedById);
-        d["sort_order"] = SortOrder;
-        if (ArchivedAt is { } a)
-        {
-            d["archived_at"] = ProjectJson.U(a);
-        }
-        d["timezone"] = Timezone ?? "";
-        d["version"] = Version;
-        if (HasSnapshot())
-        {
-            d["progress_snapshot"] = JsonNode.Parse(ProgressSnapshot!);
-        }
-        return d;
     }
 }

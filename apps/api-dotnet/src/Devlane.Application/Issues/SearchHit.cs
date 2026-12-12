@@ -1,25 +1,21 @@
-using Devlane.Domain.Common;
+using System.Text.Json.Serialization;
+using Devlane.Application.Common;
 
 namespace Devlane.Application.Issues;
 
 public sealed class SearchHit
 {
+    [JsonPropertyName("id")]
     public Guid Id { get; set; }
+    [JsonPropertyName("name")]
     public string Name { get; set; } = "";
+    [JsonPropertyName("project_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? ProjectId { get; set; }
-    public string? ProjectIdentifier { get; set; }
+    [JsonPropertyName("project_identifier")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ProjectIdentifier { get; set => field = ResponseValues.Text(value); }
+    [JsonPropertyName("sequence_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? SequenceId { get; set; }
-
-    /// <summary>Chuyển kết quả tìm kiếm thành object JSON.</summary>
-    public Dictionary<string, object?> ToJson()
-    {
-        var d = new Dictionary<string, object?> { ["id"] = Id, ["name"] = Name };
-        IssueJson.Put(d, "project_id", ProjectId);
-        IssueJson.Put(d, "project_identifier", ProjectIdentifier);
-        if (SequenceId is not null)
-        {
-            d["sequence_id"] = SequenceId;
-        }
-        return d;
-    }
 }

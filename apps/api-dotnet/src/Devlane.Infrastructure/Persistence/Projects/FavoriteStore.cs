@@ -6,8 +6,8 @@ using Oracle.ManagedDataAccess.Client;
 namespace Devlane.Infrastructure.Persistence.Projects;
 
 /// <summary>
-/// Port of store.UserFavoriteStore. Generic AddEntity/RemoveEntity/ListEntityIds work for any entity_type
-/// (project, cycle, module, issue_view, page, folder) so later features reuse them. Favorites are hard-deleted (no deleted_at).
+/// Mục yêu thích. AddEntity, RemoveEntity, ListEntityIds dùng được cho mọi entity_type (project, cycle, module,
+/// issue_view, page, folder). Mục yêu thích bị xoá hẳn, không có deleted_at.
 /// </summary>
 public sealed class FavoriteStore(IDbConnectionFactory db) : IFavoriteStore
 {

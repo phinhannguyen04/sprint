@@ -4,7 +4,7 @@ using Devlane.Domain.Notifications;
 
 namespace Devlane.Infrastructure.Persistence.Notifications;
 
-/// <summary>Port of store.DirectMessageStore.</summary>
+/// <summary>Truy cập dữ liệu tin nhắn trực tiếp.</summary>
 public sealed class DirectMessageStore(IDbConnectionFactory db) : IDirectMessageStore
 {
     private const string Cols = "id, workspace_id, sender_id, receiver_id, body, read_at, created_at, updated_at";

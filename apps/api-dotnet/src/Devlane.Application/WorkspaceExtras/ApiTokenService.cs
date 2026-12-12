@@ -1,10 +1,11 @@
+using Devlane.Application.Common;
 using Devlane.Application.Workspaces;
 using Devlane.Domain.Users;
 using Devlane.Domain.Workspaces;
 
 namespace Devlane.Application.WorkspaceExtras;
 
-/// <summary>User API tokens and workspace service tokens (Go: ApiTokenStore + WorkspaceService token methods).</summary>
+/// <summary>API token của người dùng và service token của workspace.</summary>
 public sealed class ApiTokenService(IApiTokenStore tokens, IWorkspaceStore ws)
 {
     /// <summary>Liệt kê API token cá nhân.</summary>
@@ -17,14 +18,14 @@ public sealed class ApiTokenService(IApiTokenStore tokens, IWorkspaceStore ws)
     /// <summary>Thu hồi API token cá nhân.</summary>
     public async Task<bool> RevokeMineAsync(Guid id, Guid userId, CancellationToken ct) => await tokens.DeleteAsync(id, userId, ct);
 
-    /// <summary>NotFound for an unknown slug; Forbidden for non-members and non-admins (Go: requireAdmin).</summary>
+    /// <summary>NotFound khi slug không tồn tại; Forbidden khi không phải thành viên hoặc không phải admin.</summary>
     private async Task<Workspace> AdminWorkspaceAsync(string slug, Guid userId, CancellationToken ct)
     {
-        var w = await ws.GetBySlugAsync(slug, ct) ?? throw new WorkspaceException(WsError.NotFound);
+        var w = await ws.GetBySlugAsync(slug, ct) ?? throw new ServiceException<WsError>(WsError.NotFound);
         var role = await ws.GetMemberRoleAsync(w.Id, userId, ct);
         if (role is null || role < Roles.Admin)
         {
-            throw new WorkspaceException(WsError.Forbidden);
+            throw new ServiceException<WsError>(WsError.Forbidden);
         }
         return w;
     }
@@ -46,7 +47,7 @@ public sealed class ApiTokenService(IApiTokenStore tokens, IWorkspaceStore ws)
         var w = await AdminWorkspaceAsync(slug, userId, ct);
         if (!await tokens.DeleteByWorkspaceAsync(tokenId, w.Id, ct))
         {
-            throw new ExtrasException(ExError.TokenNotFound);
+            throw new ServiceException<ExError>(ExError.TokenNotFound);
         }
     }
 }

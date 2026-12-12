@@ -11,7 +11,7 @@ public interface IAccountStore
     /// <summary>Inserts a user; throws <see cref="DuplicateUserException"/> on a unique violation (ORA-00001).</summary>
     Task<Guid> CreateUserAsync(string username, string email, string passwordHash, string? first, string? last, string? display, bool passwordAutoset, CancellationToken ct = default);
 
-    /// <summary>Full-row update equivalent of GORM Save for the mutable profile/account columns.</summary>
+    /// <summary>Cập nhật toàn bộ các cột hồ sơ và tài khoản được phép đổi.</summary>
     Task UpdateUserAsync(User u, CancellationToken ct = default);
 
     /// <summary>Xoá mọi phiên đăng nhập của người dùng, có thể giữ lại một phiên.</summary>

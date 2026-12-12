@@ -1,6 +1,6 @@
 namespace Devlane.Application.Common;
 
-/// <summary>Mirror of Go internal/config.Config. Env var names are unchanged; DB_* now target Oracle.</summary>
+/// <summary>Cấu hình đọc từ biến môi trường; các biến DB_* trỏ tới Oracle.</summary>
 public sealed class AppConfig
 {
     public string Env { get; init; } = "development";
@@ -55,7 +55,7 @@ public sealed class AppConfig
             MagicCodeSecret = E("MAGIC_CODE_SECRET", ""),
         };
 
-        // Fail closed outside development (same rule as the Go service).
+        // Ngoài môi trường development thì thiếu cấu hình là dừng.
         if (env != "development")
         {
             var missing = new List<string>();

@@ -5,8 +5,8 @@ using Devlane.Domain.Issues;
 namespace Devlane.Application.EpicsEstimates;
 
 /// <summary>
-/// Epics and poker write the issues table through their own store; this replays the side effects Go gets from going through the issue
-/// service (activity rows, auto-subscribe, notifications, webhooks). Best effort: failures are logged and never fail the request.
+/// Epic và poker ghi bảng issues qua store riêng; lớp này chạy lại các tác động phụ mà issue service vẫn làm
+/// (lịch sử hoạt động, tự theo dõi, thông báo, webhook). Lỗi chỉ ghi log, không làm hỏng request.
 /// </summary>
 public sealed class IssueSideEffects(
     IIssueStore issues, IssueService issueService, IIssueSubscriberStore subs, IProjectStore projects,

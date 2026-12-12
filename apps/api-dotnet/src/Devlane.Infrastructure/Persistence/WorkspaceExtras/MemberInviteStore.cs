@@ -4,7 +4,7 @@ using Devlane.Domain.Workspaces;
 
 namespace Devlane.Infrastructure.Persistence.WorkspaceExtras;
 
-/// <summary>Member-by-pk operations and workspace_member_invites (Go: WorkspaceStore member methods + WorkspaceInviteStore).</summary>
+/// <summary>Thao tác thành viên theo khoá chính và bảng workspace_member_invites.</summary>
 public sealed class MemberInviteStore(IDbConnectionFactory db) : IMemberInviteStore
 {
     private const string MemberCols = "id, workspace_id, member_id, role, created_at, updated_at";
@@ -102,7 +102,7 @@ public sealed class MemberInviteStore(IDbConnectionFactory db) : IMemberInviteSt
             new { now = DateTime.UtcNow, id = id.ToString() });
     }
 
-    /// <summary>Marks the invite accepted and adds/revives the membership atomically (Go: upsertWorkspaceMember).</summary>
+    /// <summary>Đánh dấu đã nhận lời mời và thêm hoặc khôi phục thành viên trong một giao dịch.</summary>
     public async Task AcceptAsync(WorkspaceInvite inv, Guid workspaceId, Guid userId, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);

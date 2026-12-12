@@ -1,3 +1,4 @@
+using Devlane.Application.Common;
 using Devlane.Application.WorkspaceExtras;
 using Devlane.Application.Workspaces;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -12,8 +13,8 @@ public sealed class JoinErrorsAttribute(string failure) : ApiErrorsAttribute
     {
         var result = context.Exception switch
         {
-            WorkspaceException { Code: WsError.NotFound } => Error(404, "Workspace not found"),
-            ExtrasException { Code: ExError.InviteNotFound } => Error(404, "Invite not found or already accepted"),
+            ServiceException<WsError> { Code: WsError.NotFound } => Error(404, "Workspace not found"),
+            ServiceException<ExError> { Code: ExError.InviteNotFound } => Error(404, "Invite not found or already accepted"),
             _ => null,
         };
         if (result is null)

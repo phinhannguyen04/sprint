@@ -1,3 +1,4 @@
+using Devlane.Application.Common;
 using Devlane.Application.WorkspaceExtras;
 using Devlane.Application.Workspaces;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -12,9 +13,9 @@ public sealed class WorkspaceTokenErrorsAttribute(string failure) : ApiErrorsAtt
     {
         var result = context.Exception switch
         {
-            WorkspaceException { Code: WsError.NotFound } => Error(404, "Workspace not found"),
-            WorkspaceException { Code: WsError.Forbidden } => Error(403, "Admin access required"),
-            ExtrasException { Code: ExError.TokenNotFound } => Error(404, "Token not found"),
+            ServiceException<WsError> { Code: WsError.NotFound } => Error(404, "Workspace not found"),
+            ServiceException<WsError> { Code: WsError.Forbidden } => Error(403, "Admin access required"),
+            ServiceException<ExError> { Code: ExError.TokenNotFound } => Error(404, "Token not found"),
             _ => null,
         };
         if (result is null)

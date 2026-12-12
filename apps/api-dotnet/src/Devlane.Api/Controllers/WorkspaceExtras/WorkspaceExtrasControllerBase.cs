@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Devlane.Api.Common;
+using Devlane.Api.Contracts.WorkspaceExtras;
 using Devlane.Application.WorkspaceExtras;
 using Devlane.Application.Workspaces;
 using Devlane.Domain.Users;
@@ -12,35 +13,10 @@ using Microsoft.AspNetCore.Mvc;
 namespace Devlane.Api.Controllers.WorkspaceExtras;
 
 /// <summary>API tokens, workspace member routes, invitations and webhook CRUD.</summary>
-public abstract class WorkspaceExtrasControllerBase : ControllerBase
+public abstract class WorkspaceExtrasControllerBase : ApiControllerBase
 {
-    public sealed record TokenBody(string? Label, string? Description, string? ExpiresIn, string? ExpiredAt);
-    public sealed record RoleBody(short? Role);
-    public sealed record InviteBody(string? Email, short? Role);
-    public sealed record JoinBody(string? Token);
-    public sealed record HookBody(string? Url, bool? IsActive, bool? Project, bool? Issue, bool? Module, bool? Cycle, bool? IssueComment)
-    {
-        /// <summary>Chuyển body webhook thành đầu vào của service.</summary>
-        public WebhookInput ToInput() => new(Url, IsActive, Project, Issue, Module, Cycle, IssueComment);
-    }
-    /// <summary>Trả về lỗi JSON với mã trạng thái.</summary>
-    protected static IResult Er(int status, string msg) => ApiResults.Err(status, msg);
-    /// <summary>Bọc kết quả thành Task đã hoàn thành.</summary>
-    protected static Task<IResult> Fr(IResult r) => Task.FromResult(r);
     /// <summary>Trả về lỗi 400 kèm chi tiết.</summary>
     protected static IResult Invalid(string detail) => Results.Json(new { error = "Invalid request", detail }, statusCode: 400);
-    /// <summary>Đọc body JSON thành kiểu T, null nếu không hợp lệ.</summary>
-    protected static async Task<T?> Body<T>(HttpContext c) where T : class
-    {
-        try
-        {
-            return await c.Request.ReadFromJsonAsync<T>(c.RequestAborted);
-        }
-        catch (Exception e) when (e is System.Text.Json.JsonException or BadHttpRequestException or InvalidOperationException)
-        {
-            return null;
-        }
-    }
     /// <summary>Chuyển API token thành object JSON, không lộ chuỗi token.</summary>
     protected static object TokenJson(ApiToken t) => new
     {
@@ -61,8 +37,8 @@ public abstract class WorkspaceExtrasControllerBase : ControllerBase
         "365d" or "1 year" or "1year" => DateTime.UtcNow.AddDays(365),
         _ => null,
     };
-    /// <summary>Returns (expiry, error response). Mirrors the Go handlers' expired_at / expires_in handling.</summary>
-    protected static (DateTime? At, IResult? Error) ParseExpiry(TokenBody b)
+    /// <summary>Trả về thời điểm hết hạn tính từ expired_at hoặc expires_in, hoặc phản hồi lỗi.</summary>
+    protected static (DateTime? At, IResult? Error) ParseExpiry(CreateApiTokenRequest b)
     {
         if (!string.IsNullOrEmpty(b.ExpiredAt))
         {
@@ -76,13 +52,13 @@ public abstract class WorkspaceExtrasControllerBase : ControllerBase
         {
             var at = ExpiresIn(b.ExpiresIn);
             return at is null
-                ? (null, Er(400, "Invalid expires_in value; use 7d, 30d, 90d, 365d, or 1 week, 1 month, 3 months, 1 year"))
+                ? (null, Err(400, "Invalid expires_in value; use 7d, 30d, 90d, 365d, or 1 week, 1 month, 3 months, 1 year"))
                 : (at, null);
         }
         return (null, null);
     }
     /// <summary>Tạo phản hồi chứa token gốc, chỉ hiển thị một lần khi tạo.</summary>
-    protected static object CreatedTokenJson(string plain, TokenBody b, DateTime? expiredAt) => new
+    protected static object CreatedTokenJson(string plain, CreateApiTokenRequest b, DateTime? expiredAt) => new
     {
         token = plain,
         label = b.Label,

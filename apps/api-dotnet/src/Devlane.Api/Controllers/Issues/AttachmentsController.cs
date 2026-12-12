@@ -1,6 +1,8 @@
-using Devlane.Api.Errors;
 using System.Globalization;
+using Devlane.Api.Binding;
 using Devlane.Api.Common;
+using Devlane.Api.Contracts.Issues;
+using Devlane.Api.Errors;
 using Devlane.Application.Issues;
 using Devlane.Domain.Issues;
 using Devlane.Domain.Users;
@@ -23,15 +25,11 @@ public sealed class AttachmentsController(
     [ErrorResponse(IssueError.Denied, 404, "Not found")]
     public async Task<IResult> ListAttachments(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string issueId
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid issue ID")] Guid issueId
     )
     {
-        if (!Ids(projectId, issueId, out var pid, out var iid, out var e))
-        {
-            return e!;
-        }
-        return Results.Ok(await attachmentService.ListAsync(slug, pid, iid, HttpContext.Me().Id, HttpContext.RequestAborted));
+        return Results.Ok(await attachmentService.ListAsync(slug, projectId, issueId, HttpContext.Me().Id, HttpContext.RequestAborted));
     }
 
     /// <summary>API: khởi tạo tải file đính kèm.</summary>
@@ -42,27 +40,20 @@ public sealed class AttachmentsController(
     [ErrorResponse(IssueError.StorageNotConfigured, 503, "File storage is not configured")]
     public async Task<IResult> CreateAttachment(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string issueId
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid issue ID")] Guid issueId,
+        [JsonBody] CreateAttachmentRequest? b
     )
     {
-        if (!Ids(projectId, issueId, out var pid, out var iid, out var e))
-        {
-            return e!;
-        }
-        var b = await Body.ReadAsync(HttpContext);
         if (b is null)
         {
             return Detail("Invalid request", "invalid JSON");
         }
-        var name = b.Str("name");
-        var size = b.Dbl("size") ?? 0;
-        var type = b.Str("type");
-        if (string.IsNullOrEmpty(name))
+        if (string.IsNullOrEmpty(b.Name))
         {
-            return Detail("Invalid request", IssueBodyX.RequiredDetail("Name"));
+            return Detail("Invalid request", IssueRequestRules.RequiredDetail("name"));
         }
-        return Results.Json(await attachmentService.InitiateUploadAsync(slug, pid, iid, HttpContext.Me().Id, name, size, type ?? "", HttpContext.RequestAborted), statusCode: 201);
+        return Results.Json(await attachmentService.InitiateUploadAsync(slug, projectId, issueId, HttpContext.Me().Id, b.Name, b.Size ?? 0, b.Type ?? "", HttpContext.RequestAborted), statusCode: 201);
     }
 
     /// <summary>API: xác nhận file đã tải lên.</summary>
@@ -73,20 +64,12 @@ public sealed class AttachmentsController(
     [ErrorResponse(IssueError.AttachmentNotFound, 404, "Not found")]
     public async Task<IResult> UpdateAttachment(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string issueId,
-        [FromRoute] string assetId
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid issue ID")] Guid issueId,
+        [RouteGuid("Invalid asset ID")] Guid assetId
     )
     {
-        if (!Ids(projectId, issueId, out var pid, out var iid, out var e))
-        {
-            return e!;
-        }
-        if (!Guid.TryParse(assetId, out var aid))
-        {
-            return Err(400, "Invalid asset ID");
-        }
-        await attachmentService.ConfirmUploadAsync(slug, pid, iid, aid, HttpContext.Me().Id, HttpContext.RequestAborted);
+        await attachmentService.ConfirmUploadAsync(slug, projectId, issueId, assetId, HttpContext.Me().Id, HttpContext.RequestAborted);
         return Results.NoContent();
     }
 
@@ -98,20 +81,12 @@ public sealed class AttachmentsController(
     [ErrorResponse(IssueError.AttachmentNotFound, 404, "Not found")]
     public async Task<IResult> DeleteAttachment(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string issueId,
-        [FromRoute] string assetId
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid issue ID")] Guid issueId,
+        [RouteGuid("Invalid asset ID")] Guid assetId
     )
     {
-        if (!Ids(projectId, issueId, out var pid, out var iid, out var e))
-        {
-            return e!;
-        }
-        if (!Guid.TryParse(assetId, out var aid))
-        {
-            return Err(400, "Invalid asset ID");
-        }
-        await attachmentService.DeleteAsync(slug, pid, iid, aid, HttpContext.Me().Id, HttpContext.RequestAborted);
+        await attachmentService.DeleteAsync(slug, projectId, issueId, assetId, HttpContext.Me().Id, HttpContext.RequestAborted);
         return Results.NoContent();
     }
 }

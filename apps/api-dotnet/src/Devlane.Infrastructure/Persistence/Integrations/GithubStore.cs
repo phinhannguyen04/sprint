@@ -5,7 +5,7 @@ using Oracle.ManagedDataAccess.Client;
 
 namespace Devlane.Infrastructure.Persistence.Integrations;
 
-/// <summary>Port of GithubRepositoryStore, GithubRepositorySyncStore, GithubIssueSyncStore and GithubWebhookEventStore.</summary>
+/// <summary>Repository, cấu hình đồng bộ, liên kết issue và sự kiện webhook của GitHub.</summary>
 public sealed class GithubStore(IDbConnectionFactory db) : IGithubStore
 {
     private const string RepoCols = "id, name, url, config, repository_id, owner, project_id, workspace_id, created_at, updated_at, created_by_id, updated_by_id";

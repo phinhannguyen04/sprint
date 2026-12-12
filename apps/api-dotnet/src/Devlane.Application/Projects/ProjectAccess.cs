@@ -1,3 +1,4 @@
+using Devlane.Application.Common;
 using Devlane.Domain.Projects;
 using Devlane.Domain.Workspaces;
 
@@ -19,6 +20,6 @@ public sealed record ProjectAccess(Project Project, Workspace Workspace, short W
         {
             return r;
         }
-        throw new ProjectException(ProjectError.Forbidden);
+        throw new ServiceException<ProjectError>(ProjectError.Forbidden);
     }
 }

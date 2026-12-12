@@ -5,7 +5,7 @@ using Oracle.ManagedDataAccess.Client;
 
 namespace Devlane.Infrastructure.Persistence.Analytics;
 
-/// <summary>Port of store.AnalyticsStore. Reads issues/issue_assignees/issue_labels/states/labels directly.</summary>
+/// <summary>Truy vấn số liệu trên issues, issue_assignees, issue_labels, states và labels.</summary>
 public sealed class AnalyticsStore(IDbConnectionFactory db) : IAnalyticsStore
 {
     /// <summary>Scope: all non-deleted issues of a workspace (optionally limited to one project), with project visibility applied.</summary>

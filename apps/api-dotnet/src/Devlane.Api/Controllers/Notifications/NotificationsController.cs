@@ -1,13 +1,16 @@
-using Devlane.Api.Errors;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Devlane.Api.Binding;
 using Devlane.Api.Common;
+using Devlane.Api.Contracts.Notifications;
+using Devlane.Api.Errors;
 using Devlane.Application.Analytics;
 using Devlane.Application.Common.Interfaces;
 using Devlane.Application.Notifications;
 using Devlane.Application.Projects;
 using Devlane.Application.Realtime;
+using Devlane.Application.Users;
 using Devlane.Application.Workspaces;
 using Devlane.Domain.Notifications;
 using Devlane.Domain.Users;
@@ -45,7 +48,7 @@ public sealed class NotificationsController(
                 o.IncludeSnoozed = true;
                 break;
         }
-        return Results.Ok((await notificationService.ListAsync(slug, HttpContext.Me().Id, o, HttpContext.RequestAborted)).Select(n => n.ToJson()));
+        return Results.Ok((await notificationService.ListAsync(slug, HttpContext.Me().Id, o, HttpContext.RequestAborted)).Select(n => n.ToResponse()));
     }
 
     /// <summary>API: đếm thông báo chưa đọc.</summary>
@@ -69,49 +72,59 @@ public sealed class NotificationsController(
     /// <summary>API: đánh dấu thông báo đã đọc.</summary>
     [HttpPost("api/workspaces/{slug}/notifications/{id}/read/")]
     [NotificationErrors("Failed to mark read")]
-    public Task<IResult> MarkRead([FromRoute] string id) =>
-        Op(HttpContext, id, (nid, uid, t) => notificationService.MarkReadAsync(nid, uid, t));
+    public async Task<IResult> MarkRead([RouteGuid("Invalid notification ID")] Guid id)
+    {
+        await notificationService.MarkReadAsync(id, HttpContext.Me().Id, HttpContext.RequestAborted);
+        return Results.NoContent();
+    }
 
     /// <summary>API: đánh dấu thông báo chưa đọc.</summary>
     [HttpDelete("api/workspaces/{slug}/notifications/{id}/read/")]
     [NotificationErrors("Failed to mark unread")]
-    public Task<IResult> MarkUnread([FromRoute] string id) =>
-        Op(HttpContext, id, (nid, uid, t) => notificationService.MarkUnreadAsync(nid, uid, t));
+    public async Task<IResult> MarkUnread([RouteGuid("Invalid notification ID")] Guid id)
+    {
+        await notificationService.MarkUnreadAsync(id, HttpContext.Me().Id, HttpContext.RequestAborted);
+        return Results.NoContent();
+    }
 
     /// <summary>API: lưu trữ thông báo.</summary>
     [HttpPost("api/workspaces/{slug}/notifications/{id}/archive/")]
     [NotificationErrors("Failed to archive")]
-    public Task<IResult> Archive([FromRoute] string id) =>
-        Op(HttpContext, id, (nid, uid, t) => notificationService.ArchiveAsync(nid, uid, t));
+    public async Task<IResult> Archive([RouteGuid("Invalid notification ID")] Guid id)
+    {
+        await notificationService.ArchiveAsync(id, HttpContext.Me().Id, HttpContext.RequestAborted);
+        return Results.NoContent();
+    }
 
     /// <summary>API: bỏ lưu trữ thông báo.</summary>
     [HttpDelete("api/workspaces/{slug}/notifications/{id}/archive/")]
     [NotificationErrors("Failed to unarchive")]
-    public Task<IResult> Unarchive([FromRoute] string id) =>
-        Op(HttpContext, id, (nid, uid, t) => notificationService.UnarchiveAsync(nid, uid, t));
+    public async Task<IResult> Unarchive([RouteGuid("Invalid notification ID")] Guid id)
+    {
+        await notificationService.UnarchiveAsync(id, HttpContext.Me().Id, HttpContext.RequestAborted);
+        return Results.NoContent();
+    }
 
     /// <summary>API: bỏ tạm ẩn thông báo.</summary>
     [HttpDelete("api/workspaces/{slug}/notifications/{id}/snooze/")]
     [NotificationErrors("Failed to unsnooze")]
-    public Task<IResult> Unsnooze([FromRoute] string id) =>
-        Op(HttpContext, id, (nid, uid, t) => notificationService.UnsnoozeAsync(nid, uid, t));
+    public async Task<IResult> Unsnooze([RouteGuid("Invalid notification ID")] Guid id)
+    {
+        await notificationService.UnsnoozeAsync(id, HttpContext.Me().Id, HttpContext.RequestAborted);
+        return Results.NoContent();
+    }
 
     /// <summary>API: tạm ẩn thông báo.</summary>
     [HttpPost("api/workspaces/{slug}/notifications/{id}/snooze/")]
     [SnoozeErrors("Failed to snooze")]
-    public async Task<IResult> Snooze([FromRoute] string id)
+    public async Task<IResult> Snooze([RouteGuid("Invalid notification ID")] Guid id, [JsonBody(IgnoreCase = true, NumbersFromStrings = true)] SnoozeNotificationRequest? b)
     {
-        if (!Guid.TryParse(id, out var nid))
-        {
-            return Er(400, "Invalid notification ID");
-        }
-        var b = await Body<SnoozeBody>(HttpContext);
         if (b?.Until is not { } until || until.Year <= 1)
         {
-            return Er(400, "Invalid request");
+            return Err(400, "Invalid request");
         }
 
-        await notificationService.SnoozeAsync(nid, HttpContext.Me().Id, until.UtcDateTime, HttpContext.RequestAborted);
+        await notificationService.SnoozeAsync(id, HttpContext.Me().Id, until.UtcDateTime, HttpContext.RequestAborted);
         return Results.NoContent();
     }
 
@@ -121,16 +134,15 @@ public sealed class NotificationsController(
     public async Task<IResult> GetWorkspacePreferences([FromRoute] string slug)
     {
         var wsId = await WorkspaceForMember(workspaceService, slug, HttpContext);
-        return Results.Ok((await notifPrefStore.ResolveAsync(HttpContext.Me().Id, wsId, null, HttpContext.RequestAborted) ?? new NotifPref()).ToJson());
+        return Results.Ok((await notifPrefStore.ResolveAsync(HttpContext.Me().Id, wsId, null, HttpContext.RequestAborted) ?? new NotifPref()).ToResponse());
     }
 
     /// <summary>API: cập nhật tuỳ chọn thông báo của workspace.</summary>
     [HttpPut("api/workspaces/{slug}/notification-preferences/")]
     [WorkspacePreferenceErrors("Failed to save preferences")]
-    public async Task<IResult> UpdateWorkspacePreferences([FromRoute] string slug)
+    public async Task<IResult> UpdateWorkspacePreferences([FromRoute] string slug, [JsonBody(IgnoreCase = true, NumbersFromStrings = true)] NotifPrefBody? body)
     {
         var wsId = await WorkspaceForMember(workspaceService, slug, HttpContext);
-        var body = await Body<NotifPrefBody>(HttpContext);
         if (body is null)
         {
             return Invalid("invalid body");
@@ -139,7 +151,7 @@ public sealed class NotificationsController(
         var pref = await notifPrefStore.ResolveAsync(me, wsId, null, HttpContext.RequestAborted) ?? new NotifPref();
         body.ApplyTo(pref);
         await notifPrefStore.UpsertScopedAsync(me, wsId, null, pref, HttpContext.RequestAborted);
-        return Results.Ok(pref.ToJson());
+        return Results.Ok(pref.ToResponse());
     }
 
     /// <summary>API: lấy tuỳ chọn thông báo của project.</summary>
@@ -147,15 +159,11 @@ public sealed class NotificationsController(
     [ProjectPreferenceErrors("Failed to load preferences")]
     public async Task<IResult> GetProjectPreferences(
         [FromRoute] string slug,
-        [FromRoute] string projectId
+        [RouteGuid("Invalid project ID")] Guid projectId
     )
     {
-        if (!Guid.TryParse(projectId, out var pid))
-        {
-            return Er(400, "Invalid project ID");
-        }
-        var a = await projectService.GetWithRoleAsync(slug, pid, HttpContext.Me().Id, HttpContext.RequestAborted);
-        return Results.Ok((await notifPrefStore.ResolveAsync(HttpContext.Me().Id, a.Workspace.Id, pid, HttpContext.RequestAborted) ?? new NotifPref()).ToJson());
+        var a = await projectService.GetWithRoleAsync(slug, projectId, HttpContext.Me().Id, HttpContext.RequestAborted);
+        return Results.Ok((await notifPrefStore.ResolveAsync(HttpContext.Me().Id, a.Workspace.Id, projectId, HttpContext.RequestAborted) ?? new NotifPref()).ToResponse());
     }
 
     /// <summary>API: cập nhật tuỳ chọn thông báo của project.</summary>
@@ -163,23 +171,19 @@ public sealed class NotificationsController(
     [ProjectPreferenceErrors("Failed to save preferences")]
     public async Task<IResult> UpdateProjectPreferences(
         [FromRoute] string slug,
-        [FromRoute] string projectId
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [JsonBody(IgnoreCase = true, NumbersFromStrings = true)] NotifPrefBody? body
     )
     {
-        if (!Guid.TryParse(projectId, out var pid))
-        {
-            return Er(400, "Invalid project ID");
-        }
         var me = HttpContext.Me().Id;
-        var a = await projectService.GetWithRoleAsync(slug, pid, me, HttpContext.RequestAborted);
-        var body = await Body<NotifPrefBody>(HttpContext);
+        var a = await projectService.GetWithRoleAsync(slug, projectId, me, HttpContext.RequestAborted);
         if (body is null)
         {
             return Invalid("invalid body");
         }
-        var pref = await notifPrefStore.ResolveAsync(me, a.Workspace.Id, pid, HttpContext.RequestAborted) ?? new NotifPref();
+        var pref = await notifPrefStore.ResolveAsync(me, a.Workspace.Id, projectId, HttpContext.RequestAborted) ?? new NotifPref();
         body.ApplyTo(pref);
-        await notifPrefStore.UpsertScopedAsync(me, a.Workspace.Id, pid, pref, HttpContext.RequestAborted);
-        return Results.Ok(pref.ToJson());
+        await notifPrefStore.UpsertScopedAsync(me, a.Workspace.Id, projectId, pref, HttpContext.RequestAborted);
+        return Results.Ok(pref.ToResponse());
     }
 }

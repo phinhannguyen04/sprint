@@ -129,7 +129,7 @@ public sealed class PokerService(ProjectService projects, IEpicStore issues, IEs
         var cards = await CardsAsync(issue.ProjectId, ct);
         var st = new Dictionary<string, object?>
         {
-            ["round"] = round?.ToJson(),
+            ["round"] = round?.ToResponse(),
             ["cards"] = cards.Select(c =>
             {
                 var d = new Dictionary<string, object?> { ["value"] = c.Value };
@@ -146,7 +146,7 @@ public sealed class PokerService(ProjectService projects, IEpicStore issues, IEs
         };
         var participants = new List<Dictionary<string, object?>>();
         st["participants"] = participants;
-        st["history"] = (await store.HistoryAsync(issue.Id, 10, ct)).Select(r => r.ToJson()).ToList();
+        st["history"] = (await store.HistoryAsync(issue.Id, 10, ct)).Select(r => r.ToResponse()).ToList();
         st["can_manage"] = CanManage(a, round, uid);
         if (round is null)
         {

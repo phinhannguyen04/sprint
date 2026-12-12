@@ -1,5 +1,3 @@
-using Devlane.Domain.Common;
-
 namespace Devlane.Domain.ViewsPages;
 
 public sealed class Page
@@ -24,32 +22,4 @@ public sealed class Page
     public DateTime UpdatedAt { get; set; }
     public Guid? CreatedById { get; set; }
     public Guid? UpdatedById { get; set; }
-
-    /// <summary>Chuyển trang thành object JSON để trả về client.</summary>
-    public Dictionary<string, object?> ToJson()
-    {
-        var d = new Dictionary<string, object?> { ["id"] = Id, ["name"] = Name ?? "" };
-        ViewJson.Put(d, "description_html", DescriptionHtml);
-        d["owned_by_id"] = OwnedById;
-        d["workspace_id"] = WorkspaceId;
-        d["access"] = AccessLevel;
-        ViewJson.Put(d, "color", Color);
-        ViewJson.Put(d, "parent_id", ParentId);
-        if (ArchivedAt is { } a)
-        {
-            d["archived_at"] = ViewJson.U(a);
-        }
-        d["is_locked"] = IsLocked;
-        ViewJson.PutMap(d, "view_props", ViewProps);
-        ViewJson.PutMap(d, "logo_props", LogoProps);
-        d["is_global"] = IsGlobal;
-        ViewJson.Put(d, "moved_to_page", MovedToPage);
-        ViewJson.Put(d, "moved_to_project", MovedToProject);
-        d["sort_order"] = SortOrder;
-        d["created_at"] = ViewJson.U(CreatedAt);
-        d["updated_at"] = ViewJson.U(UpdatedAt);
-        ViewJson.Put(d, "created_by_id", CreatedById);
-        ViewJson.Put(d, "updated_by_id", UpdatedById);
-        return d;
-    }
 }

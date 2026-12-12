@@ -26,6 +26,7 @@ builder.Services
         o.ValueProviderFactories.RemoveType<FormValueProviderFactory>();
         o.ValueProviderFactories.RemoveType<FormFileValueProviderFactory>();
         o.ValueProviderFactories.RemoveType<JQueryFormValueProviderFactory>();
+        o.Filters.Add<Devlane.Api.Binding.RouteGuidFilter>();
     })
     .AddJsonOptions(o => ConfigureJson(o.JsonSerializerOptions))
     .ConfigureApiBehaviorOptions(o =>

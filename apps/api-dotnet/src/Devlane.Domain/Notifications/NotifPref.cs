@@ -13,21 +13,6 @@ public sealed class NotifPref
     public bool EmailMention { get; set; } = true;
     public bool EmailIssueCompleted { get; set; } = true;
 
-    /// <summary>Chuyển tuỳ chọn thông báo thành object JSON để trả về client.</summary>
-    public object ToJson() => new Dictionary<string, object?>
-    {
-        ["property_change"] = PropertyChange,
-        ["state_change"] = StateChange,
-        ["comment"] = CommentEnabled,
-        ["mention"] = Mention,
-        ["issue_completed"] = IssueCompleted,
-        ["email_property_change"] = EmailPropertyChange,
-        ["email_state_change"] = EmailStateChange,
-        ["email_comment"] = EmailComment,
-        ["email_mention"] = EmailMention,
-        ["email_issue_completed"] = EmailIssueCompleted,
-    };
-
     /// <summary>Whether this preference permits a notification of the given sender category on a channel.</summary>
     public bool Allows(string sender, bool email) => sender switch
     {

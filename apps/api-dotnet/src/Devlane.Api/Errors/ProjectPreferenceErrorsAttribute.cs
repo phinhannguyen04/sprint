@@ -1,3 +1,4 @@
+using Devlane.Application.Common;
 using Devlane.Application.Projects;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -11,7 +12,7 @@ public sealed class ProjectPreferenceErrorsAttribute(string failure) : ApiErrors
     {
         var result = context.Exception switch
         {
-            ProjectException => Error(404, "Project not found"),
+            ServiceException<ProjectError> => Error(404, "Project not found"),
             _ => null,
         };
         if (result is null)

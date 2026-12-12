@@ -1,8 +1,8 @@
 using System.Data;
 using Dapper;
 using Devlane.Application.EpicsEstimates;
-using Devlane.Domain.Common;
 using Devlane.Domain.EpicsEstimates;
+using Devlane.Infrastructure.Persistence;
 
 namespace Devlane.Infrastructure.Persistence.EpicsEstimates;
 
@@ -152,7 +152,7 @@ public sealed class EpicStore(IDbConnectionFactory db) : IEpicStore
     {
         using var c = await db.OpenAsync(ct);
         using var tx = c.BeginTransaction();
-        // Serialise per-project sequence allocation (Go used an advisory lock).
+        // Cấp sequence_id lần lượt trong từng project.
         await c.ExecuteScalarAsync<string>("SELECT id FROM projects WHERE id = :id FOR UPDATE", new { id = e.ProjectId.ToString() }, tx);
         e.SequenceId = await c.ExecuteScalarAsync<int>("SELECT COALESCE(MAX(sequence_id), 0) FROM issues WHERE project_id = :pid AND deleted_at IS NULL",
             new { pid = e.ProjectId.ToString() }, tx) + 1;
@@ -172,9 +172,9 @@ public sealed class EpicStore(IDbConnectionFactory db) : IEpicStore
                 seq = e.SequenceId,
                 pid = e.ProjectId.ToString(),
                 ws = e.WorkspaceId.ToString(),
-                sid = EpicJson.S(e.StateId),
+                sid = DbId.Of(e.StateId),
                 now = e.CreatedAt,
-                usr = EpicJson.S(e.CreatedById),
+                usr = DbId.Of(e.CreatedById),
             }, tx);
         await ReplaceLinksAsync(c, tx, e, e.AssigneeIds, e.LabelIds);
         tx.Commit();
@@ -226,7 +226,7 @@ public sealed class EpicStore(IDbConnectionFactory db) : IEpicStore
     {
         using var c = await db.OpenAsync(ct);
         await c.ExecuteAsync("UPDATE issues SET parent_id = :par, updated_at = :now WHERE id = :id AND deleted_at IS NULL",
-            new { par = EpicJson.S(parentId), now = DateTime.UtcNow, id = issueId.ToString() });
+            new { par = DbId.Of(parentId), now = DateTime.UtcNow, id = issueId.ToString() });
     }
 
     /// <inheritdoc />

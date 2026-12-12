@@ -1,9 +1,10 @@
 using System.Text.RegularExpressions;
+using Devlane.Application.Common;
 using Devlane.Domain.Workspaces;
 
 namespace Devlane.Application.Workspaces;
 
-/// <summary>Port of service.WorkspaceService (core CRUD + members listing).</summary>
+/// <summary>Tạo, sửa, xoá workspace và liệt kê thành viên.</summary>
 public sealed partial class WorkspaceService(IWorkspaceStore ws)
 {
     /// <summary>Biểu thức chính quy kiểm tra slug hợp lệ.</summary>
@@ -17,10 +18,10 @@ public sealed partial class WorkspaceService(IWorkspaceStore ws)
     /// <summary>Non-members get Forbidden; handlers map both NotFound and Forbidden to 404 (don't leak existence).</summary>
     public async Task<Workspace> GetBySlugAsync(string slug, Guid userId, CancellationToken ct)
     {
-        var w = await ws.GetBySlugAsync(slug, ct) ?? throw new WorkspaceException(WsError.NotFound);
+        var w = await ws.GetBySlugAsync(slug, ct) ?? throw new ServiceException<WsError>(WsError.NotFound);
         if (await ws.GetMemberRoleAsync(w.Id, userId, ct) is null)
         {
-            throw new WorkspaceException(WsError.Forbidden);
+            throw new ServiceException<WsError>(WsError.Forbidden);
         }
         return w;
     }
@@ -28,8 +29,8 @@ public sealed partial class WorkspaceService(IWorkspaceStore ws)
     /// <summary>Workspace plus the caller's role; throws NotFound/Forbidden like GetBySlugAsync. For use by other features.</summary>
     public async Task<(Workspace Workspace, short Role)> GetWithRoleAsync(string slug, Guid userId, CancellationToken ct)
     {
-        var w = await ws.GetBySlugAsync(slug, ct) ?? throw new WorkspaceException(WsError.NotFound);
-        var role = await ws.GetMemberRoleAsync(w.Id, userId, ct) ?? throw new WorkspaceException(WsError.Forbidden);
+        var w = await ws.GetBySlugAsync(slug, ct) ?? throw new ServiceException<WsError>(WsError.NotFound);
+        var role = await ws.GetMemberRoleAsync(w.Id, userId, ct) ?? throw new ServiceException<WsError>(WsError.Forbidden);
         return (w, role);
     }
 
@@ -47,11 +48,11 @@ public sealed partial class WorkspaceService(IWorkspaceStore ws)
         }
         if (!SlugRx().IsMatch(slug))
         {
-            throw new WorkspaceException(WsError.SlugInvalid);
+            throw new ServiceException<WsError>(WsError.SlugInvalid);
         }
         if (await ws.SlugExistsAsync(slug, null, ct))
         {
-            throw new WorkspaceException(WsError.SlugTaken);
+            throw new ServiceException<WsError>(WsError.SlugTaken);
         }
         orgSize = (orgSize ?? "").Trim();
         if (orgSize.Length > 50)
@@ -82,11 +83,11 @@ public sealed partial class WorkspaceService(IWorkspaceStore ws)
             var s = newSlug.Trim().ToLowerInvariant();
             if (!SlugRx().IsMatch(s))
             {
-                throw new WorkspaceException(WsError.SlugInvalid);
+                throw new ServiceException<WsError>(WsError.SlugInvalid);
             }
             if (await ws.SlugExistsAsync(s, w.Id, ct))
             {
-                throw new WorkspaceException(WsError.SlugTaken);
+                throw new ServiceException<WsError>(WsError.SlugTaken);
             }
             w.Slug = s;
         }
@@ -100,7 +101,7 @@ public sealed partial class WorkspaceService(IWorkspaceStore ws)
         var w = await GetBySlugAsync(slug, userId, ct);
         if (w.OwnerId != userId)
         {
-            throw new WorkspaceException(WsError.Forbidden);
+            throw new ServiceException<WsError>(WsError.Forbidden);
         }
         await ws.SoftDeleteAsync(w.Id, ct);
     }
@@ -125,7 +126,7 @@ public sealed partial class WorkspaceService(IWorkspaceStore ws)
         var role = await ws.GetMemberRoleAsync(workspaceId, userId, ct);
         if (role is null || role < Roles.Admin)
         {
-            throw new WorkspaceException(WsError.Forbidden);
+            throw new ServiceException<WsError>(WsError.Forbidden);
         }
     }
 }

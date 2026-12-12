@@ -12,7 +12,7 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace Devlane.Api.Controllers.Auth;
 
-/// <summary>Unauthenticated routes that Go registers outside the auth group: invite landing page + email check.</summary>
+/// <summary>Các route không cần đăng nhập: trang nhận lời mời và kiểm tra email.</summary>
 [ApiController]
 [AllowAnonymous]
 public sealed class InvitationTokensController(
@@ -21,9 +21,6 @@ public sealed class InvitationTokensController(
     IInstanceSettings instanceSettings
 ) : ControllerBase
 {
-    public sealed record TokenBody(string? Token);
-    public sealed record EmailBody(string? Email);
-
     /// <summary>API: lấy thông tin lời mời theo token.</summary>
     [HttpGet("api/invitations/by-token/")]
     public async Task<IResult> GetByToken([FromQuery] string? token, CancellationToken ct)
@@ -49,7 +46,7 @@ public sealed class InvitationTokensController(
     /// <summary>API: từ chối lời mời theo token.</summary>
     [HttpPost("api/invitations/decline/")]
     public async Task<IResult> Decline(
-        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] TokenBody? body,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] InvitationTokenRequest? body,
         CancellationToken ct
     )
     {
@@ -70,7 +67,7 @@ public sealed class InvitationTokensController(
     [HttpPost("auth/email-check/")]
     [RateLimit("emailcheck", 30, 15)]
     public async Task<IResult> CheckEmail(
-        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] EmailBody? body,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] InvitationEmailRequest? body,
         CancellationToken ct
     )
     {

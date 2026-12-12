@@ -6,7 +6,7 @@ using Devlane.Domain.Integrations;
 
 namespace Devlane.Application.Integrations;
 
-/// <summary>Port of service.GithubEventService: turns inbound GitHub webhook events into Devlane state.</summary>
+/// <summary>Chuyển sự kiện webhook từ GitHub thành thay đổi trong Devlane.</summary>
 public sealed class GithubEventService(IGithubStore github, IIntegrationStore integrations, IProjectStore projects, IIssueTouchStore issues,
     IntegrationService intSvc, ILogger<GithubEventService> log)
 {

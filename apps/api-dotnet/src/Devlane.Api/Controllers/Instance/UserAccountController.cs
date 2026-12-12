@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Devlane.Api.Auth;
+using Devlane.Api.Binding;
 using Devlane.Api.Common;
 using Devlane.Api.Contracts.Instance;
 using Devlane.Application.Auth;
@@ -34,10 +35,9 @@ public sealed class UserAccountController(
 {
     /// <summary>API: cập nhật hồ sơ người dùng hiện tại.</summary>
     [HttpPatch("api/users/me/")]
-    public async Task<IResult> UpdateMe()
+    public async Task<IResult> UpdateMe([JsonBody(IgnoreCase = true, NumbersFromStrings = true)] UpdateMeRequest? b)
     {
         var ct = HttpContext.RequestAborted;
-        var b = await Body<UpdateMeRequest>(HttpContext);
         if (b is null)
         {
             return BadReq("invalid JSON body");
@@ -89,9 +89,8 @@ public sealed class UserAccountController(
 
     /// <summary>API: đổi mật khẩu.</summary>
     [HttpPost("api/users/me/change-password/")]
-    public async Task<IResult> ChangePassword()
+    public async Task<IResult> ChangePassword([JsonBody(IgnoreCase = true, NumbersFromStrings = true)] ChangePasswordRequest? b)
     {
-        var b = await Body<ChangePasswordRequest>(HttpContext);
         if (b is null || string.IsNullOrEmpty(b.CurrentPassword) || (b.NewPassword?.Length ?? 0) < 8)
         {
             return BadReq("current_password and new_password (min 8) are required");
@@ -116,9 +115,8 @@ public sealed class UserAccountController(
 
     /// <summary>API: đặt mật khẩu lần đầu.</summary>
     [HttpPost("api/users/me/set-password/")]
-    public async Task<IResult> SetPassword()
+    public async Task<IResult> SetPassword([JsonBody(IgnoreCase = true, NumbersFromStrings = true)] SetPasswordRequest? b)
     {
-        var b = await Body<SetPasswordRequest>(HttpContext);
         if (b is null || (b.Password?.Length ?? 0) < 8)
         {
             return BadReq("password (min 8) is required");
@@ -150,7 +148,7 @@ public sealed class UserAccountController(
     {
         try
         {
-            return Results.Ok((await accountStore.GetGlobalPrefAsync(HttpContext.Me().Id, HttpContext.RequestAborted) ?? new NotificationPreference()).ToJson());
+            return Results.Ok((await accountStore.GetGlobalPrefAsync(HttpContext.Me().Id, HttpContext.RequestAborted) ?? new NotificationPreference()).ToResponse());
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -160,18 +158,9 @@ public sealed class UserAccountController(
 
     /// <summary>API: cập nhật tuỳ chọn thông báo.</summary>
     [HttpPut("api/users/me/notification-preferences/")]
-    public async Task<IResult> UpdateNotificationPreferences()
+    public async Task<IResult> UpdateNotificationPreferences([JsonBody(IgnoreCase = true)] UpdateUserPreferencesRequest? body)
     {
         var ct = HttpContext.RequestAborted;
-        JsonObject? body;
-        try
-        {
-            body = await Request.ReadFromJsonAsync<JsonObject>(ct);
-        }
-        catch (Exception e) when (e is JsonException or InvalidOperationException or BadHttpRequestException)
-        {
-            body = null;
-        }
         if (body is null)
         {
             return BadReq("invalid JSON body");
@@ -179,56 +168,48 @@ public sealed class UserAccountController(
         try
         {
             var p = await accountStore.GetGlobalPrefAsync(HttpContext.Me().Id, ct) ?? new NotificationPreference();
-            bool? B(string k)
+            if (body.PropertyChange is { } propertyChange)
             {
-                if (body[k] is not JsonValue v)
-                {
-                    return null;
-                }
-                return v.TryGetValue<bool>(out var x) ? x : null;
+                p.PropertyChange = propertyChange;
             }
-            if (B("property_change") is { } a)
+            if (body.StateChange is { } stateChange)
             {
-                p.PropertyChange = a;
+                p.StateChange = stateChange;
             }
-            if (B("state_change") is { } b2)
+            if (body.Comment is { } comment)
             {
-                p.StateChange = b2;
+                p.CommentEnabled = comment;
             }
-            if (B("comment") is { } c2)
+            if (body.Mention is { } mention)
             {
-                p.CommentEnabled = c2;
+                p.Mention = mention;
             }
-            if (B("mention") is { } d)
+            if (body.IssueCompleted is { } issueCompleted)
             {
-                p.Mention = d;
+                p.IssueCompleted = issueCompleted;
             }
-            if (B("issue_completed") is { } e)
+            if (body.EmailPropertyChange is { } emailPropertyChange)
             {
-                p.IssueCompleted = e;
+                p.EmailPropertyChange = emailPropertyChange;
             }
-            if (B("email_property_change") is { } f)
+            if (body.EmailStateChange is { } emailStateChange)
             {
-                p.EmailPropertyChange = f;
+                p.EmailStateChange = emailStateChange;
             }
-            if (B("email_state_change") is { } g)
+            if (body.EmailComment is { } emailComment)
             {
-                p.EmailStateChange = g;
+                p.EmailComment = emailComment;
             }
-            if (B("email_comment") is { } h)
+            if (body.EmailMention is { } emailMention)
             {
-                p.EmailComment = h;
+                p.EmailMention = emailMention;
             }
-            if (B("email_mention") is { } i)
+            if (body.EmailIssueCompleted is { } emailIssueCompleted)
             {
-                p.EmailMention = i;
-            }
-            if (B("email_issue_completed") is { } j)
-            {
-                p.EmailIssueCompleted = j;
+                p.EmailIssueCompleted = emailIssueCompleted;
             }
             await accountStore.UpsertGlobalPrefAsync(HttpContext.Me().Id, p, ct);
-            return Results.Ok(p.ToJson());
+            return Results.Ok(p.ToResponse());
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -254,10 +235,9 @@ public sealed class UserAccountController(
 
     /// <summary>API: yêu cầu đổi email.</summary>
     [HttpPost("api/users/me/change-email/")]
-    public async Task<IResult> RequestEmailChange()
+    public async Task<IResult> RequestEmailChange([JsonBody(IgnoreCase = true, NumbersFromStrings = true)] ChangeEmailRequest? b)
     {
         var ct = HttpContext.RequestAborted;
-        var b = await Body<ChangeEmailRequest>(HttpContext);
         if (b is null || !InstanceAccountService.IsValidEmail(b.NewEmail))
         {
             return BadReq("a valid new_email is required");
@@ -294,9 +274,8 @@ public sealed class UserAccountController(
 
     /// <summary>API: xác nhận đổi email bằng mã.</summary>
     [HttpPost("api/users/me/change-email/verify/")]
-    public async Task<IResult> VerifyEmailChange()
+    public async Task<IResult> VerifyEmailChange([JsonBody(IgnoreCase = true, NumbersFromStrings = true)] VerifyEmailRequest? b)
     {
-        var b = await Body<VerifyEmailRequest>(HttpContext);
         if (b is null || string.IsNullOrEmpty(b.Code))
         {
             return BadReq("code is required");
@@ -325,7 +304,7 @@ public sealed class UserAccountController(
         var comments = await accountStore.ListRecentCommentRowsAsync(usr, ct);
         var acts = await accountStore.ListRecentActivityRowsAsync(usr, ct);
 
-        var issueIds = comments.Select(r => S(r, "issue_id")).Concat(acts.Select(r => S(r, "issue_id")))
+        var issueIds = comments.Select(r => FirstString(r, "issue_id")).Concat(acts.Select(r => FirstString(r, "issue_id")))
             .Where(s => !string.IsNullOrEmpty(s)).Distinct().Cast<string>().ToList();
         var names = new Dictionary<string, string>();
         if (issueIds.Count > 0)
@@ -333,14 +312,14 @@ public sealed class UserAccountController(
             var issues = await accountStore.ListIssueNameRowsAsync(issueIds, ct);
             foreach (var r in issues)
             {
-                names[S(r, "id") ?? ""] = S(r, "name") ?? "";
+                names[FirstString(r, "id") ?? ""] = FirstString(r, "name") ?? "";
             }
         }
 
         var items = new List<(DateTime At, Dictionary<string, object?> Body)>();
         foreach (var r in comments)
         {
-            var text = S(r, "comment", "comment_text", "comment_body", "comment_html", "comment_content", "body")
+            var text = FirstString(r, "comment", "comment_text", "comment_body", "comment_html", "comment_content", "body")
                        ?? r.Where(kv => kv.Key.StartsWith("comment", StringComparison.OrdinalIgnoreCase) && kv.Key.Length > 7 && kv.Value is string).Select(kv => (string)kv.Value!).FirstOrDefault();
             var desc = "Commented";
             if (!string.IsNullOrEmpty(text))
@@ -353,38 +332,38 @@ public sealed class UserAccountController(
                 desc = snip;
             }
             var at = r.TryGetValue("created_at", out var ca) && ca is DateTime dt ? dt : DateTime.MinValue;
-            var iid = S(r, "issue_id") ?? "";
+            var iid = FirstString(r, "issue_id") ?? "";
             items.Add((at, new Dictionary<string, object?>
             {
-                ["id"] = S(r, "id"),
+                ["id"] = FirstString(r, "id"),
                 ["type"] = "comment",
                 ["created_at"] = at,
                 ["description"] = desc,
                 ["issue_id"] = iid,
                 ["issue_name"] = names.GetValueOrDefault(iid, ""),
-                ["workspace_id"] = S(r, "workspace_id"),
-                ["project_id"] = S(r, "project_id"),
+                ["workspace_id"] = FirstString(r, "workspace_id"),
+                ["project_id"] = FirstString(r, "project_id"),
             }));
         }
         foreach (var r in acts)
         {
-            var field = S(r, "field");
+            var field = FirstString(r, "field");
             if (field is "comment_added" or "comment_updated" or "comment_removed")
             {
                 continue;
             }
             var at = r.TryGetValue("created_at", out var ca) && ca is DateTime dt ? dt : DateTime.MinValue;
-            var iid = S(r, "issue_id") ?? "";
+            var iid = FirstString(r, "issue_id") ?? "";
             items.Add((at, new Dictionary<string, object?>
             {
-                ["id"] = S(r, "id"),
+                ["id"] = FirstString(r, "id"),
                 ["type"] = "issue_activity",
                 ["created_at"] = at,
                 ["description"] = ActivityDescription(r, field),
                 ["issue_id"] = iid,
                 ["issue_name"] = names.GetValueOrDefault(iid, ""),
-                ["workspace_id"] = S(r, "workspace_id"),
-                ["project_id"] = S(r, "project_id"),
+                ["workspace_id"] = FirstString(r, "workspace_id"),
+                ["project_id"] = FirstString(r, "project_id"),
             }));
         }
         var outList = items.OrderByDescending(i => i.At).Take(50).Select(i => i.Body).ToList();

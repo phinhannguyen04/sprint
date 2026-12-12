@@ -1,8 +1,9 @@
+using Devlane.Application.Common;
 using Devlane.Domain.Projects;
 
 namespace Devlane.Application.Projects;
 
-/// <summary>Port of service.StateService.</summary>
+/// <summary>State của project.</summary>
 public sealed class StateService(IStateStore ss, ProjectService projects)
 {
     private static readonly HashSet<string> ValidGroups = ["backlog", "unstarted", "started", "completed", "cancelled"];
@@ -87,7 +88,7 @@ public sealed class StateService(IStateStore ss, ProjectService projects)
         var st = await ss.GetByIdAsync(stateId, ct);
         if (st is null || st.ProjectId != projectId)
         {
-            throw new ProjectException(ProjectError.StateNotFound);
+            throw new ServiceException<ProjectError>(ProjectError.StateNotFound);
         }
         return st;
     }
@@ -112,7 +113,7 @@ public sealed class StateService(IStateStore ss, ProjectService projects)
         {
             if (!ValidGroups.Contains(group))
             {
-                throw new ProjectException(ProjectError.InvalidStateGroup);
+                throw new ServiceException<ProjectError>(ProjectError.InvalidStateGroup);
             }
             st.Group = group;
             changed["group"] = group;

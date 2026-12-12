@@ -4,7 +4,7 @@ using Devlane.Domain.Projects;
 
 namespace Devlane.Infrastructure.Persistence.Projects;
 
-/// <summary>Port of store.StateStore.</summary>
+/// <summary>Truy cập dữ liệu state.</summary>
 public sealed class StateStore(IDbConnectionFactory db) : IStateStore
 {
     private const string Cols = @"id, name, description, color, slug, project_id, workspace_id, created_at, updated_at, sequence, ""group"" AS group_name, ""default"" AS is_default";

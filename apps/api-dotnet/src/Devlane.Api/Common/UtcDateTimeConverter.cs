@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Devlane.Api.Common;
 
-/// <summary>All DB timestamps are UTC but ODP.NET returns them as Unspecified; emit them with a trailing Z like Go does.</summary>
+/// <summary>Thời gian trong CSDL là UTC nhưng ODP.NET trả về dạng Unspecified, nên khi ghi JSON phải kèm chữ Z.</summary>
 public sealed class UtcDateTimeConverter : JsonConverter<DateTime>
 {
     /// <inheritdoc />

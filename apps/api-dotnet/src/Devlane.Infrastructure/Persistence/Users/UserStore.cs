@@ -4,7 +4,7 @@ using Devlane.Domain.Users;
 
 namespace Devlane.Infrastructure.Persistence.Users;
 
-/// <summary>Pure data access (Go: store.UserStore). Soft-deleted rows are excluded.</summary>
+/// <summary>Truy cập dữ liệu người dùng; bỏ qua dòng đã xoá mềm.</summary>
 public sealed class UserStore(IDbConnectionFactory db) : IUserStore
 {
     private const string Cols = @"id, password, username, email, first_name, last_name, display_name, avatar,

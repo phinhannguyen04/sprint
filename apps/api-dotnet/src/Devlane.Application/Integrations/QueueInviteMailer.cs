@@ -13,7 +13,7 @@ public sealed class QueueInviteMailer(IQueuePublisher queue, IMailSender mail, A
     {
         if (string.IsNullOrEmpty(cfg.AppBaseUrl))
         {
-            return; // Go: only when the base URL is configured
+            // Chỉ gửi khi đã cấu hình địa chỉ gốc của ứng dụng.
         }
         var link = cfg.AppBaseUrl.TrimEnd('/') + "/invite?token=" + invite.Token;
         var name = string.IsNullOrEmpty(workspace.Name) ? workspace.Slug : workspace.Name;

@@ -1,24 +1,21 @@
+using System.Text.Json.Serialization;
+
 namespace Devlane.Application.Issues;
 
 public sealed class SearchResults
 {
+    [JsonPropertyName("issue")]
     public List<SearchHit> Issue { get; } = [];
+    [JsonPropertyName("epic")]
     public List<SearchHit> Epic { get; } = [];
+    [JsonPropertyName("cycle")]
     public List<SearchHit> Cycle { get; } = [];
+    [JsonPropertyName("module")]
     public List<SearchHit> Module { get; } = [];
+    [JsonPropertyName("view")]
     public List<SearchHit> View { get; } = [];
+    [JsonPropertyName("page")]
     public List<SearchHit> Page { get; } = [];
+    [JsonPropertyName("project")]
     public List<SearchHit> Project { get; } = [];
-
-    /// <summary>Chuyển toàn bộ kết quả tìm kiếm thành object JSON theo nhóm.</summary>
-    public Dictionary<string, object?> ToJson() => new()
-    {
-        ["issue"] = Issue.Select(h => h.ToJson()).ToList(),
-        ["epic"] = Epic.Select(h => h.ToJson()).ToList(),
-        ["cycle"] = Cycle.Select(h => h.ToJson()).ToList(),
-        ["module"] = Module.Select(h => h.ToJson()).ToList(),
-        ["view"] = View.Select(h => h.ToJson()).ToList(),
-        ["page"] = Page.Select(h => h.ToJson()).ToList(),
-        ["project"] = Project.Select(h => h.ToJson()).ToList(),
-    };
 }

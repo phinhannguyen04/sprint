@@ -1,3 +1,4 @@
+using Devlane.Application.Common;
 using Devlane.Application.Integrations;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -9,7 +10,7 @@ public sealed class IntegrationErrorsAttribute : ApiErrorsAttribute
     /// <inheritdoc />
     protected override IResult Map(ExceptionContext context)
     {
-        if (context.Exception is not IntegrationException e)
+        if (context.Exception is not ServiceException<IntError> e)
         {
             Log(context, "Integrations", "integration request failed");
             return Results.Json(new { error = "Integration request failed", detail = "internal error" }, statusCode: 500);

@@ -1,3 +1,4 @@
+using Devlane.Application.Common;
 using Devlane.Application.Projects;
 using Devlane.Domain.CyclesModules;
 
@@ -10,7 +11,7 @@ public sealed class ModuleService(IModuleStore ms, ICycleStore cs, ProjectServic
     {
         if (s is { } a && t is { } b && b < a)
         {
-            throw new CmException(CmError.InvalidDates);
+            throw new ServiceException<CmError>(CmError.InvalidDates);
         }
     }
 
@@ -21,9 +22,9 @@ public sealed class ModuleService(IModuleStore ms, ICycleStore cs, ProjectServic
         {
             return await projects.GetWithRoleAsync(slug, projectId, userId, ct, wsMissingIsForbidden: true);
         }
-        catch (ProjectException)
+        catch (ServiceException<ProjectError>)
         {
-            throw new CmException(CmError.NotFound);
+            throw new ServiceException<CmError>(CmError.NotFound);
         }
     }
 
@@ -71,7 +72,7 @@ public sealed class ModuleService(IModuleStore ms, ICycleStore cs, ProjectServic
         var m = await ms.GetByIdAsync(moduleId, ct);
         if (m is null || m.ProjectId != projectId)
         {
-            throw new CmException(CmError.NotFound);
+            throw new ServiceException<CmError>(CmError.NotFound);
         }
         m.IssueCount = await ms.CountAsync(m.Id, ct);
         m.MemberIds = await ms.ListMemberIdsAsync(m.Id, ct);
@@ -120,7 +121,7 @@ public sealed class ModuleService(IModuleStore ms, ICycleStore cs, ProjectServic
         var m = await ms.GetByIdAsync(moduleId, ct);
         if (m is null || m.ProjectId != projectId)
         {
-            throw new CmException(CmError.NotFound);
+            throw new ServiceException<CmError>(CmError.NotFound);
         }
         await ms.DeleteAsync(moduleId, ct);
     }
@@ -150,7 +151,7 @@ public sealed class ModuleService(IModuleStore ms, ICycleStore cs, ProjectServic
         var m = await GetAsync(slug, projectId, moduleId, userId, ct);
         if (await cs.IssueProjectAsync(issueId, ct) != projectId)
         {
-            throw new CmException(CmError.IssueNotFound);
+            throw new ServiceException<CmError>(CmError.IssueNotFound);
         }
         await ms.AddModuleIssueAsync(m.Id, issueId, m.ProjectId, m.WorkspaceId, userId, ct);
     }
@@ -194,7 +195,7 @@ public sealed class ModuleService(IModuleStore ms, ICycleStore cs, ProjectServic
         var l = await ms.GetLinkAsync(linkId, ct);
         if (l is null || l.ModuleId != moduleId)
         {
-            throw new CmException(CmError.NotFound);
+            throw new ServiceException<CmError>(CmError.NotFound);
         }
         return l;
     }

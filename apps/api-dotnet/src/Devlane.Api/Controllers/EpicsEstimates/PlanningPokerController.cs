@@ -1,7 +1,9 @@
-using Devlane.Api.Errors;
 using System.Globalization;
 using System.Text.Json;
+using Devlane.Api.Binding;
 using Devlane.Api.Common;
+using Devlane.Api.Contracts.EpicsEstimates;
+using Devlane.Api.Errors;
 using Devlane.Application.EpicsEstimates;
 using Devlane.Application.Projects;
 using Devlane.Domain.EpicsEstimates;
@@ -19,72 +21,80 @@ public sealed class PlanningPokerController : EpicsEstimatesControllerBase
     /// <summary>API: lấy trạng thái planning poker.</summary>
     [HttpGet("api/workspaces/{slug}/projects/{projectId}/issues/{pk}/poker/")]
     [EpicEstimateErrors(PokerFailed)]
-    public Task<IResult> GetPoker(
+    public async Task<IResult> GetPoker(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string pk
-    ) =>
-        Go(HttpContext, slug, projectId, pk, (s, p, i, u) => s.StateAsync(slug, p, i, u, HttpContext.RequestAborted));
+        [RouteGuid("Invalid project id")] Guid projectId,
+        [RouteGuid("Invalid issue id")] Guid pk
+    )
+    {
+        var poker = HttpContext.RequestServices.GetRequiredService<PokerService>();
+        return Results.Ok(await poker.StateAsync(slug, projectId, pk, HttpContext.Me().Id, HttpContext.RequestAborted));
+    }
 
     /// <summary>API: bắt đầu vòng poker.</summary>
     [HttpPost("api/workspaces/{slug}/projects/{projectId}/issues/{pk}/poker/start/")]
     [EpicEstimateErrors(PokerFailed)]
-    public Task<IResult> Start(
+    public async Task<IResult> Start(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string pk
-    ) =>
-        Go(HttpContext, slug, projectId, pk, (s, p, i, u) => s.StartAsync(slug, p, i, u, HttpContext.RequestAborted));
+        [RouteGuid("Invalid project id")] Guid projectId,
+        [RouteGuid("Invalid issue id")] Guid pk
+    )
+    {
+        var poker = HttpContext.RequestServices.GetRequiredService<PokerService>();
+        return Results.Ok(await poker.StartAsync(slug, projectId, pk, HttpContext.Me().Id, HttpContext.RequestAborted));
+    }
 
     /// <summary>API: lật bài.</summary>
     [HttpPost("api/workspaces/{slug}/projects/{projectId}/issues/{pk}/poker/reveal/")]
     [EpicEstimateErrors(PokerFailed)]
-    public Task<IResult> Reveal(
+    public async Task<IResult> Reveal(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string pk
-    ) =>
-        Go(HttpContext, slug, projectId, pk, (s, p, i, u) => s.RevealAsync(slug, p, i, u, HttpContext.RequestAborted));
+        [RouteGuid("Invalid project id")] Guid projectId,
+        [RouteGuid("Invalid issue id")] Guid pk
+    )
+    {
+        var poker = HttpContext.RequestServices.GetRequiredService<PokerService>();
+        return Results.Ok(await poker.RevealAsync(slug, projectId, pk, HttpContext.Me().Id, HttpContext.RequestAborted));
+    }
 
     /// <summary>API: bắt đầu lại vòng poker.</summary>
     [HttpPost("api/workspaces/{slug}/projects/{projectId}/issues/{pk}/poker/restart/")]
     [EpicEstimateErrors(PokerFailed)]
-    public Task<IResult> Restart(
+    public async Task<IResult> Restart(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string pk
-    ) =>
-        Go(HttpContext, slug, projectId, pk, (s, p, i, u) => s.RestartAsync(slug, p, i, u, HttpContext.RequestAborted));
+        [RouteGuid("Invalid project id")] Guid projectId,
+        [RouteGuid("Invalid issue id")] Guid pk
+    )
+    {
+        var poker = HttpContext.RequestServices.GetRequiredService<PokerService>();
+        return Results.Ok(await poker.RestartAsync(slug, projectId, pk, HttpContext.Me().Id, HttpContext.RequestAborted));
+    }
 
     /// <summary>API: rút lại phiếu bầu.</summary>
     [HttpDelete("api/workspaces/{slug}/projects/{projectId}/issues/{pk}/poker/vote/")]
     [EpicEstimateErrors(PokerFailed)]
-    public Task<IResult> RetractVote(
+    public async Task<IResult> RetractVote(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string pk
-    ) =>
-        Go(HttpContext, slug, projectId, pk, (s, p, i, u) => s.RetractAsync(slug, p, i, u, HttpContext.RequestAborted));
+        [RouteGuid("Invalid project id")] Guid projectId,
+        [RouteGuid("Invalid issue id")] Guid pk
+    )
+    {
+        var poker = HttpContext.RequestServices.GetRequiredService<PokerService>();
+        return Results.Ok(await poker.RetractAsync(slug, projectId, pk, HttpContext.Me().Id, HttpContext.RequestAborted));
+    }
 
     /// <summary>API: bỏ phiếu.</summary>
     [HttpPut("api/workspaces/{slug}/projects/{projectId}/issues/{pk}/poker/vote/")]
     [EpicEstimateErrors(PokerFailed)]
     public async Task<IResult> Vote(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string pk
+        [RouteGuid("Invalid project id")] Guid projectId,
+        [RouteGuid("Invalid issue id")] Guid pk,
+        [JsonBody] PokerValueRequest? body
     )
     {
-        if (!Parse(projectId, out var p))
-        {
-            return Err(400, "Invalid project id");
-        }
-        if (!Parse(pk, out var i))
-        {
-            return Err(400, "Invalid issue id");
-        }
-        var v = await ValueAsync(HttpContext);
-        return Results.Ok(await HttpContext.RequestServices.GetRequiredService<PokerService>().VoteAsync(slug, p, i, HttpContext.Me().Id, v, HttpContext.RequestAborted));
+        var v = RequiredValue(body?.Value);
+        return Results.Ok(await HttpContext.RequestServices.GetRequiredService<PokerService>().VoteAsync(slug, projectId, pk, HttpContext.Me().Id, v, HttpContext.RequestAborted));
     }
 
     /// <summary>API: chốt giá trị ước lượng.</summary>
@@ -92,19 +102,12 @@ public sealed class PlanningPokerController : EpicsEstimatesControllerBase
     [EpicEstimateErrors(PokerFailed)]
     public async Task<IResult> Finalize(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string pk
+        [RouteGuid("Invalid project id")] Guid projectId,
+        [RouteGuid("Invalid issue id")] Guid pk,
+        [JsonBody] PokerValueRequest? body
     )
     {
-        if (!Parse(projectId, out var p))
-        {
-            return Err(400, "Invalid project id");
-        }
-        if (!Parse(pk, out var i))
-        {
-            return Err(400, "Invalid issue id");
-        }
-        var v = await ValueAsync(HttpContext);
-        return Results.Ok(await HttpContext.RequestServices.GetRequiredService<PokerService>().FinalizeAsync(slug, p, i, HttpContext.Me().Id, v, HttpContext.RequestAborted));
+        var v = RequiredValue(body?.Value);
+        return Results.Ok(await HttpContext.RequestServices.GetRequiredService<PokerService>().FinalizeAsync(slug, projectId, pk, HttpContext.Me().Id, v, HttpContext.RequestAborted));
     }
 }

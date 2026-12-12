@@ -1,11 +1,12 @@
 using System.Security.Cryptography;
+using Devlane.Application.Common;
 using Devlane.Application.Users;
 using Devlane.Application.Workspaces;
 using Devlane.Domain.Workspaces;
 
 namespace Devlane.Application.WorkspaceExtras;
 
-/// <summary>Remaining workspace member routes and invitations (Go: WorkspaceService).</summary>
+/// <summary>Thành viên workspace và lời mời.</summary>
 public sealed class MemberInviteService(WorkspaceService wsSvc, IMemberInviteStore store, IWorkspaceStore ws, IUserStore users, IInviteMailer mailer)
 {
     /// <summary>Kiểm tra giá trị vai trò có hợp lệ hay không.</summary>
@@ -16,7 +17,7 @@ public sealed class MemberInviteService(WorkspaceService wsSvc, IMemberInviteSto
     {
         if (role < Roles.Admin)
         {
-            throw new WorkspaceException(WsError.Forbidden);
+            throw new ServiceException<WsError>(WsError.Forbidden);
         }
     }
 
@@ -26,7 +27,7 @@ public sealed class MemberInviteService(WorkspaceService wsSvc, IMemberInviteSto
         var m = await store.GetMemberByPkAsync(pk, ct);
         if (m is null || m.WorkspaceId != w.Id)
         {
-            throw new ExtrasException(ExError.MemberNotFound);
+            throw new ServiceException<ExError>(ExError.MemberNotFound);
         }
         return m;
     }
@@ -43,18 +44,18 @@ public sealed class MemberInviteService(WorkspaceService wsSvc, IMemberInviteSto
     {
         if (!ValidRole(role))
         {
-            throw new ExtrasException(ExError.InvalidRole);
+            throw new ServiceException<ExError>(ExError.InvalidRole);
         }
         var (w, callerRole) = await wsSvc.GetWithRoleAsync(slug, userId, ct);
         RequireAdmin(callerRole);
         var m = await MemberInAsync(w, pk, ct);
         if (m.MemberId == w.OwnerId && userId != w.OwnerId)
         {
-            throw new WorkspaceException(WsError.Forbidden);
+            throw new ServiceException<WsError>(WsError.Forbidden);
         }
         if (role > callerRole || (role >= Roles.Owner && userId != w.OwnerId))
         {
-            throw new WorkspaceException(WsError.Forbidden);
+            throw new ServiceException<WsError>(WsError.Forbidden);
         }
         m.UpdatedAt = await store.UpdateMemberRoleAsync(m.Id, role, ct);
         m.Role = role;
@@ -69,18 +70,18 @@ public sealed class MemberInviteService(WorkspaceService wsSvc, IMemberInviteSto
         var m = await MemberInAsync(w, pk, ct);
         if (m.MemberId == w.OwnerId)
         {
-            throw new WorkspaceException(WsError.Forbidden);
+            throw new ServiceException<WsError>(WsError.Forbidden);
         }
         await store.SoftDeleteMemberAsync(w.Id, m.MemberId, ct);
     }
 
-    /// <summary>Forbidden here means "owner cannot leave" (handler maps it to 400); non-members are Forbidden from the lookup too (as in Go).</summary>
+    /// <summary>Forbidden ở đây nghĩa là chủ sở hữu không được rời (trả 400); người không phải thành viên cũng nhận Forbidden từ bước tra cứu.</summary>
     public async Task LeaveAsync(string slug, Guid userId, CancellationToken ct)
     {
         var (w, _) = await wsSvc.GetWithRoleAsync(slug, userId, ct);
         if (w.OwnerId == userId)
         {
-            throw new WorkspaceException(WsError.Forbidden);
+            throw new ServiceException<WsError>(WsError.Forbidden);
         }
         await store.SoftDeleteMemberAsync(w.Id, userId, ct);
     }
@@ -90,13 +91,13 @@ public sealed class MemberInviteService(WorkspaceService wsSvc, IMemberInviteSto
     {
         if (!ValidRole(role))
         {
-            throw new ExtrasException(ExError.InvalidRole);
+            throw new ServiceException<ExError>(ExError.InvalidRole);
         }
         var (w, callerRole) = await wsSvc.GetWithRoleAsync(slug, userId, ct);
         RequireAdmin(callerRole);
         if (role > callerRole)
         {
-            throw new WorkspaceException(WsError.Forbidden);
+            throw new ServiceException<WsError>(WsError.Forbidden);
         }
         var inv = new WorkspaceInvite
         {
@@ -130,7 +131,7 @@ public sealed class MemberInviteService(WorkspaceService wsSvc, IMemberInviteSto
         var inv = await store.GetInviteByIdAsync(pk, ct);
         if (inv is null || inv.WorkspaceId != w.Id)
         {
-            throw new ExtrasException(ExError.InviteNotFound);
+            throw new ServiceException<ExError>(ExError.InviteNotFound);
         }
         return inv;
     }
@@ -145,7 +146,7 @@ public sealed class MemberInviteService(WorkspaceService wsSvc, IMemberInviteSto
         var role = await ws.GetMemberRoleAsync(inv.WorkspaceId, userId, ct);
         if (role is null || role < Roles.Admin)
         {
-            throw new WorkspaceException(WsError.Forbidden);
+            throw new ServiceException<WsError>(WsError.Forbidden);
         }
         await store.SoftDeleteInviteAsync(pk, ct);
     }
@@ -156,15 +157,15 @@ public sealed class MemberInviteService(WorkspaceService wsSvc, IMemberInviteSto
         var u = await users.GetByIdAsync(userId, ct);
         if (u?.Email is null || !string.Equals(u.Email, inviteEmail, StringComparison.OrdinalIgnoreCase))
         {
-            throw new ExtrasException(ExError.InviteNotFound);
+            throw new ServiceException<ExError>(ExError.InviteNotFound);
         }
     }
 
     /// <summary>Tham gia workspace bằng token lời mời.</summary>
     public async Task<Workspace> JoinByTokenAsync(string token, Guid userId, CancellationToken ct)
     {
-        var inv = await store.GetInviteByTokenAsync(token, ct) ?? throw new ExtrasException(ExError.InviteNotFound);
-        var w = await store.GetWorkspaceByIdAsync(inv.WorkspaceId, ct) ?? throw new WorkspaceException(WsError.NotFound);
+        var inv = await store.GetInviteByTokenAsync(token, ct) ?? throw new ServiceException<ExError>(ExError.InviteNotFound);
+        var w = await store.GetWorkspaceByIdAsync(inv.WorkspaceId, ct) ?? throw new ServiceException<WsError>(WsError.NotFound);
         await RequireEmailMatchAsync(inv.Email, userId, ct);
         await store.AcceptAsync(inv, w.Id, userId, ct);
         return w;
@@ -173,18 +174,18 @@ public sealed class MemberInviteService(WorkspaceService wsSvc, IMemberInviteSto
     /// <summary>Tham gia workspace bằng id lời mời.</summary>
     public async Task<Workspace> JoinByInviteIdAsync(string slug, Guid inviteId, Guid userId, CancellationToken ct)
     {
-        var w = await ws.GetBySlugAsync(slug, ct) ?? throw new WorkspaceException(WsError.NotFound);
+        var w = await ws.GetBySlugAsync(slug, ct) ?? throw new ServiceException<WsError>(WsError.NotFound);
         var inv = await store.GetInviteByIdAsync(inviteId, ct);
         if (inv is null || inv.WorkspaceId != w.Id || inv.Accepted)
         {
-            throw new ExtrasException(ExError.InviteNotFound);
+            throw new ServiceException<ExError>(ExError.InviteNotFound);
         }
         await RequireEmailMatchAsync(inv.Email, userId, ct);
         await store.AcceptAsync(inv, w.Id, userId, ct);
         return w;
     }
 
-    /// <summary>Null when the user has no email (Go returns a nil slice, serialised as null).</summary>
+    /// <summary>Null khi người dùng không có email (client nhận null).</summary>
     public async Task<IReadOnlyList<WorkspaceInvite>?> ListUserInvitationsAsync(Guid userId, CancellationToken ct)
     {
         var u = await users.GetByIdAsync(userId, ct);

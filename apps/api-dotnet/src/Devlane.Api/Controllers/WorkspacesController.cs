@@ -1,9 +1,9 @@
-using Devlane.Api.Errors;
 using System.Text.Json.Nodes;
 using Devlane.Api.Auth;
 using Devlane.Api.Common;
 using Devlane.Api.Contracts.Auth;
 using Devlane.Api.Contracts.Workspaces;
+using Devlane.Api.Errors;
 using Devlane.Application.Auth;
 using Devlane.Application.Instance;
 using Devlane.Application.Users;
@@ -27,7 +27,7 @@ public sealed class WorkspacesController(
     [HttpGet("api/users/me/workspaces/")]
     [WorkspaceErrors("Failed to list workspaces")]
     public async Task<IResult> ListWorkspaces() =>
-        Results.Ok((await workspaceService.ListForUserAsync(HttpContext.GetUser()!.Id, HttpContext.RequestAborted)).Select(w => w.ToJson()));
+        Results.Ok((await workspaceService.ListForUserAsync(HttpContext.GetUser()!.Id, HttpContext.RequestAborted)).Select(w => w.ToResponse()));
 
     /// <summary>API: kiểm tra slug còn trống hay không.</summary>
     [HttpGet("api/workspace-slug-check/")]
@@ -57,14 +57,14 @@ public sealed class WorkspacesController(
                 return Err(403, "Only the instance admin can create workspaces");
             }
         }
-        return Results.Json((await workspaceService.CreateAsync(b.Name, b.Slug, b.OrganizationSize, HttpContext.GetUser()!.Id, HttpContext.RequestAborted)).ToJson(), statusCode: 201);
+        return Results.Json((await workspaceService.CreateAsync(b.Name, b.Slug, b.OrganizationSize, HttpContext.GetUser()!.Id, HttpContext.RequestAborted)).ToResponse(), statusCode: 201);
     }
 
     /// <summary>API: lấy một workspace.</summary>
     [HttpGet("api/workspaces/{slug}/")]
     [WorkspaceErrors("Failed to get workspace")]
     public async Task<IResult> GetWorkspace([FromRoute] string slug) =>
-        Results.Ok((await workspaceService.GetBySlugAsync(slug, HttpContext.GetUser()!.Id, HttpContext.RequestAborted)).ToJson());
+        Results.Ok((await workspaceService.GetBySlugAsync(slug, HttpContext.GetUser()!.Id, HttpContext.RequestAborted)).ToResponse());
 
     /// <summary>API: cập nhật workspace.</summary>
     [HttpPatch("api/workspaces/{slug}/")]
@@ -74,7 +74,7 @@ public sealed class WorkspacesController(
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] UpdateWorkspaceRequest? b
     ) =>
         Results.Ok((await workspaceService.UpdateAsync(slug, HttpContext.GetUser()!.Id,
-            string.IsNullOrEmpty(b?.Name) ? null : b.Name, string.IsNullOrEmpty(b?.Slug) ? null : b.Slug, b?.Logo, HttpContext.RequestAborted)).ToJson());
+            string.IsNullOrEmpty(b?.Name) ? null : b.Name, string.IsNullOrEmpty(b?.Slug) ? null : b.Slug, b?.Logo, HttpContext.RequestAborted)).ToResponse());
 
     /// <summary>API: xoá workspace.</summary>
     [HttpDelete("api/workspaces/{slug}/")]
@@ -89,5 +89,5 @@ public sealed class WorkspacesController(
     [HttpGet("api/workspaces/{slug}/members/")]
     [WorkspaceErrors("Failed to list members")]
     public async Task<IResult> ListMembers([FromRoute] string slug) =>
-        Results.Ok((await workspaceService.ListMembersAsync(slug, HttpContext.GetUser()!.Id, HttpContext.RequestAborted)).Select(m => m.ToJson()));
+        Results.Ok((await workspaceService.ListMembersAsync(slug, HttpContext.GetUser()!.Id, HttpContext.RequestAborted)).Select(m => m.ToResponse()));
 }

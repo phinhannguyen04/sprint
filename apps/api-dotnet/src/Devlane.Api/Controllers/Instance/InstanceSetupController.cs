@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Devlane.Api.Auth;
+using Devlane.Api.Binding;
 using Devlane.Api.Common;
 using Devlane.Api.Contracts.Instance;
 using Devlane.Application.Auth;
@@ -35,14 +36,13 @@ public sealed class InstanceSetupController(
     /// <summary>API: thiết lập instance lần đầu và tạo quản trị viên.</summary>
     [HttpPost("api/instance/setup/")]
     [AllowAnonymous]
-    public async Task<IResult> Setup()
+    public async Task<IResult> Setup([JsonBody(IgnoreCase = true, NumbersFromStrings = true)] SetupRequest? b)
     {
         var ct = HttpContext.RequestAborted;
         if (await userStore.CountAsync(ct) > 0)
         {
             return Err(403, "Instance is already set up");
         }
-        var b = await Body<SetupRequest>(HttpContext);
         if (b is null || string.IsNullOrWhiteSpace(b.FirstName) || string.IsNullOrWhiteSpace(b.LastName) ||
             !InstanceAccountService.IsValidEmail(b.Email) || (b.Password?.Length ?? 0) < 8)
         {
@@ -120,9 +120,8 @@ public sealed class InstanceSetupController(
 
     /// <summary>API: đặt mật khẩu lần đầu cho người dùng hiện tại.</summary>
     [HttpPost("auth/set-password/")]
-    public async Task<IResult> SetPassword()
+    public async Task<IResult> SetPassword([JsonBody(IgnoreCase = true, NumbersFromStrings = true)] SetPasswordRequest? b)
     {
-        var b = await Body<SetPasswordRequest>(HttpContext);
         if (b is null || (b.Password?.Length ?? 0) < 8)
         {
             return BadReq("password (min 8) is required");

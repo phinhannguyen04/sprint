@@ -1,14 +1,14 @@
 using System.Text.Json.Nodes;
+using Devlane.Application.Common;
 using Devlane.Application.Messaging;
 using Devlane.Application.Projects;
 using Devlane.Application.Workspaces;
-using Devlane.Domain.Common;
 using Devlane.Domain.Integrations;
 using Devlane.Domain.Workspaces;
 
 namespace Devlane.Application.Integrations;
 
-/// <summary>Port of service.ImporterService (CSV only).</summary>
+/// <summary>Import dữ liệu (hiện chỉ CSV).</summary>
 public sealed class ImporterService(IImportExportStore store, WorkspaceService wss, IProjectStore projects, IStateStore states, ImportIssueWriter writer,
     IQueuePublisher queue, ILogger<ImporterService> log)
 {
@@ -22,17 +22,17 @@ public sealed class ImporterService(IImportExportStore store, WorkspaceService w
         {
             (w, _) = await wss.GetWithRoleAsync(slug, userId, ct);
         }
-        catch (WorkspaceException e) when (e.Code == WsError.NotFound)
+        catch (ServiceException<WsError> e) when (e.Code == WsError.NotFound)
         {
-            throw new ImportException(ImpError.Workspace, "workspace not found");
+            throw new ServiceException<ImpError>(ImpError.Workspace, "workspace not found");
         }
-        catch (WorkspaceException)
+        catch (ServiceException<WsError>)
         {
-            throw new ImportException(ImpError.Forbidden, "you do not have access to this project");
+            throw new ServiceException<ImpError>(ImpError.Forbidden, "you do not have access to this project");
         }
         if (!await projects.IsInWorkspaceAsync(projectId, w.Id, ct))
         {
-            throw new ImportException(ImpError.NotFound, "import not found");
+            throw new ServiceException<ImpError>(ImpError.NotFound, "import not found");
         }
         return w;
     }
@@ -62,11 +62,11 @@ public sealed class ImporterService(IImportExportStore store, WorkspaceService w
         }
         catch (FormatException e)
         {
-            throw new ImportException(ImpError.BadFile, "could not parse the CSV file: " + e.Message);
+            throw new ServiceException<ImpError>(ImpError.BadFile, "could not parse the CSV file: " + e.Message);
         }
         if (recs.Count == 0)
         {
-            throw new ImportException(ImpError.Empty, "the CSV has no data rows");
+            throw new ServiceException<ImpError>(ImpError.Empty, "the CSV has no data rows");
         }
         var col = new Dictionary<string, int>();
         for (var i = 0; i < recs[0].Count; i++)
@@ -76,7 +76,7 @@ public sealed class ImporterService(IImportExportStore store, WorkspaceService w
         var nameIdx = First(col, "name", "title", "summary");
         if (nameIdx < 0)
         {
-            throw new ImportException(ImpError.NoName, "the CSV must have a name or title column");
+            throw new ServiceException<ImpError>(ImpError.NoName, "the CSV must have a name or title column");
         }
         int descIdx = First(col, "description", "body", "details"), prioIdx = First(col, "priority"), stateIdx = First(col, "state", "status");
         var rows = new List<ImportRecord>();
@@ -133,11 +133,11 @@ public sealed class ImporterService(IImportExportStore store, WorkspaceService w
         var rows = ParseCsv(text);
         if (rows.Count == 0)
         {
-            throw new ImportException(ImpError.Empty, "the CSV has no data rows");
+            throw new ServiceException<ImpError>(ImpError.Empty, "the CSV has no data rows");
         }
         if (rows.Count > MaxRows)
         {
-            throw new ImportException(ImpError.BadFile, $"could not parse the CSV file: at most {MaxRows} rows are supported per import");
+            throw new ServiceException<ImpError>(ImpError.BadFile, $"could not parse the CSV file: at most {MaxRows} rows are supported per import");
         }
         var im = new ImporterRow
         {
@@ -187,7 +187,7 @@ public sealed class ImporterService(IImportExportStore store, WorkspaceService w
     public async Task<ImporterRow> GetAsync(string slug, Guid projectId, Guid userId, Guid id, CancellationToken ct)
     {
         await EnsureAccessAsync(slug, projectId, userId, ct);
-        return await store.GetImporterByProjectAsync(projectId, id, ct) ?? throw new ImportException(ImpError.NotFound, "import not found");
+        return await store.GetImporterByProjectAsync(projectId, id, ct) ?? throw new ServiceException<ImpError>(ImpError.NotFound, "import not found");
     }
 
     /// <summary>Processes an import job: one issue per parsed row, tracking progress and per-row failures.</summary>
@@ -229,7 +229,7 @@ public sealed class ImporterService(IImportExportStore store, WorkspaceService w
         await store.UpdateProgressAsync(im, ct);
 
         string? firstErr = null;
-        var rows = (IntegrationJson.Obj(im.Data)?["rows"] as JsonArray) ?? [];
+        var rows = (ResponseValues.Object(im.Data)?["rows"] as JsonArray) ?? [];
         foreach (var node in rows)
         {
             string S(string k) => node?[k] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";

@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Devlane.Application.Common;
 using Devlane.Application.Users;
 using Devlane.Application.Workspaces;
 using Devlane.Domain.Projects;
@@ -7,8 +8,8 @@ using Devlane.Domain.Workspaces;
 namespace Devlane.Application.Projects;
 
 /// <summary>
-/// Port of service.ProjectService. Other features inject this for project membership checks:
-/// <see cref="GetWithRoleAsync"/> (workspace + project roles, visibility enforced) and <see cref="GetByIdAsync"/>.
+/// Nghiệp vụ project. Tính năng khác kiểm tra quyền qua <see cref="GetWithRoleAsync"/> (vai trò ở workspace và project,
+/// áp dụng chế độ hiển thị) và <see cref="GetByIdAsync"/>.
 /// </summary>
 public sealed class ProjectService(IProjectStore ps, WorkspaceService wss, IUserStore users)
 {
@@ -19,9 +20,9 @@ public sealed class ProjectService(IProjectStore ps, WorkspaceService wss, IUser
     public Task<Project?> GetByIdAsync(Guid projectId, CancellationToken ct = default) => ps.GetByIdAsync(projectId, ct);
 
     /// <summary>
-    /// Resolves workspace + project for the caller, enforcing workspace membership, that the project lives in the workspace, and
-    /// secret-project visibility. Throws ProjectException(NotFound|Forbidden); handlers map both to 404.
-    /// <paramref name="wsMissingIsForbidden"/> mirrors the states/labels services, which report an unknown workspace as Forbidden.
+    /// Tìm workspace và project cho người gọi: phải là thành viên workspace, project phải thuộc workspace, project bí mật phải được phép xem.
+    /// Không đạt thì ném ServiceException với ProjectError.NotFound hoặc Forbidden (đều trả 404).
+    /// <paramref name="wsMissingIsForbidden"/> dành cho state và label, nơi workspace không tồn tại được coi là Forbidden.
     /// </summary>
     public async Task<ProjectAccess> GetWithRoleAsync(string workspaceSlug, Guid projectId, Guid userId, CancellationToken ct = default,
         bool wsMissingIsForbidden = false)
@@ -30,12 +31,12 @@ public sealed class ProjectService(IProjectStore ps, WorkspaceService wss, IUser
         var p = await ps.GetByIdAsync(projectId, ct);
         if (p is null || p.WorkspaceId != w.Id)
         {
-            throw new ProjectException(ProjectError.NotFound);
+            throw new ServiceException<ProjectError>(ProjectError.NotFound);
         }
         var pm = await ps.GetMemberAsync(projectId, userId, ct);
         if (p.Network != ProjectNetwork.Public && wrole < Roles.Admin && pm is null)
         {
-            throw new ProjectException(ProjectError.NotFound);
+            throw new ServiceException<ProjectError>(ProjectError.NotFound);
         }
         return new ProjectAccess(p, w, wrole, pm?.Role);
     }
@@ -47,13 +48,13 @@ public sealed class ProjectService(IProjectStore ps, WorkspaceService wss, IUser
         {
             return await wss.GetWithRoleAsync(slug, userId, ct);
         }
-        catch (WorkspaceException e) when (e.Code == WsError.NotFound)
+        catch (ServiceException<WsError> e) when (e.Code == WsError.NotFound)
         {
-            throw new ProjectException(wsMissingIsForbidden ? ProjectError.Forbidden : ProjectError.NotFound);
+            throw new ServiceException<ProjectError>(wsMissingIsForbidden ? ProjectError.Forbidden : ProjectError.NotFound);
         }
-        catch (WorkspaceException)
+        catch (ServiceException<WsError>)
         {
-            throw new ProjectException(ProjectError.Forbidden);
+            throw new ServiceException<ProjectError>(ProjectError.Forbidden);
         }
     }
 
@@ -81,7 +82,7 @@ public sealed class ProjectService(IProjectStore ps, WorkspaceService wss, IUser
         var (w, _) = await WorkspaceAsync(slug, userId, ct);
         if (identifier != "" && identifier.EnumerateRunes().Count() > 7)
         {
-            throw new ProjectException(ProjectError.IdentifierTooLong);
+            throw new ServiceException<ProjectError>(ProjectError.IdentifierTooLong);
         }
         var p = new Project { Id = Guid.NewGuid(), WorkspaceId = w.Id, Name = name, Identifier = identifier == "" ? null : identifier, CreatedById = userId, Timezone = "UTC" };
         await ps.CreateWithCreatorMemberAsync(p, userId, Roles.Admin, ct);
@@ -102,7 +103,7 @@ public sealed class ProjectService(IProjectStore ps, WorkspaceService wss, IUser
         {
             if (b.Identifier != "" && b.Identifier.EnumerateRunes().Count() > 7)
             {
-                throw new ProjectException(ProjectError.IdentifierTooLong);
+                throw new ServiceException<ProjectError>(ProjectError.IdentifierTooLong);
             }
             p.Identifier = b.Identifier;
         }
@@ -146,7 +147,7 @@ public sealed class ProjectService(IProjectStore ps, WorkspaceService wss, IUser
         {
             if (n != ProjectNetwork.Public && n != ProjectNetwork.Secret)
             {
-                throw new ProjectException(ProjectError.InvalidNetwork);
+                throw new ServiceException<ProjectError>(ProjectError.InvalidNetwork);
             }
             p.Network = n;
         }
@@ -178,7 +179,7 @@ public sealed class ProjectService(IProjectStore ps, WorkspaceService wss, IUser
         {
             if (ai < 0)
             {
-                throw new ProjectException(ProjectError.InvalidArchiveIn);
+                throw new ServiceException<ProjectError>(ProjectError.InvalidArchiveIn);
             }
             p.ArchiveIn = ai;
         }
@@ -186,7 +187,7 @@ public sealed class ProjectService(IProjectStore ps, WorkspaceService wss, IUser
         {
             if (ci < 0)
             {
-                throw new ProjectException(ProjectError.InvalidCloseIn);
+                throw new ServiceException<ProjectError>(ProjectError.InvalidCloseIn);
             }
             p.CloseIn = ci;
         }
@@ -226,7 +227,7 @@ public sealed class ProjectService(IProjectStore ps, WorkspaceService wss, IUser
         var m = await ps.GetMemberByPkAsync(pk, ct);
         if (m is null || m.ProjectId != projectId)
         {
-            throw new ProjectException(ProjectError.MemberNotFound);
+            throw new ServiceException<ProjectError>(ProjectError.MemberNotFound);
         }
         return m;
     }
@@ -236,7 +237,7 @@ public sealed class ProjectService(IProjectStore ps, WorkspaceService wss, IUser
     {
         if (!ValidRole(role))
         {
-            throw new ProjectException(ProjectError.InvalidRole);
+            throw new ServiceException<ProjectError>(ProjectError.InvalidRole);
         }
         var a = await GetWithRoleAsync(slug, projectId, userId, ct);
         var callerRole = a.CallerAdminRole();
@@ -244,19 +245,19 @@ public sealed class ProjectService(IProjectStore ps, WorkspaceService wss, IUser
         var m = await ps.GetMemberByPkAsync(pk, ct);
         if (m is null || m.ProjectId != projectId)
         {
-            throw new ProjectException(ProjectError.MemberNotFound);
+            throw new ServiceException<ProjectError>(ProjectError.MemberNotFound);
         }
         if (m.MemberId == owner && userId != owner)
         {
-            throw new ProjectException(ProjectError.Forbidden);
+            throw new ServiceException<ProjectError>(ProjectError.Forbidden);
         }
         if (userId != owner && m.Role > callerRole)
         {
-            throw new ProjectException(ProjectError.Forbidden);
+            throw new ServiceException<ProjectError>(ProjectError.Forbidden);
         }
         if (role > callerRole || (role >= Roles.Owner && userId != owner))
         {
-            throw new ProjectException(ProjectError.Forbidden);
+            throw new ServiceException<ProjectError>(ProjectError.Forbidden);
         }
         m.Role = role;
         await ps.UpdateMemberRoleAsync(m, ct);
@@ -272,15 +273,15 @@ public sealed class ProjectService(IProjectStore ps, WorkspaceService wss, IUser
         var m = await ps.GetMemberByPkAsync(pk, ct);
         if (m is null || m.ProjectId != projectId)
         {
-            throw new ProjectException(ProjectError.MemberNotFound);
+            throw new ServiceException<ProjectError>(ProjectError.MemberNotFound);
         }
         if (m.MemberId == owner)
         {
-            throw new ProjectException(ProjectError.Forbidden);
+            throw new ServiceException<ProjectError>(ProjectError.Forbidden);
         }
         if (userId != owner && m.Role > callerRole)
         {
-            throw new ProjectException(ProjectError.Forbidden);
+            throw new ServiceException<ProjectError>(ProjectError.Forbidden);
         }
         if (m.MemberId is { } mid)
         {
@@ -306,13 +307,13 @@ public sealed class ProjectService(IProjectStore ps, WorkspaceService wss, IUser
     {
         if (!ValidRole(role))
         {
-            throw new ProjectException(ProjectError.InvalidRole);
+            throw new ServiceException<ProjectError>(ProjectError.InvalidRole);
         }
         var a = await GetWithRoleAsync(slug, projectId, userId, ct);
         var callerRole = a.CallerAdminRole();
         if (role > callerRole || (role >= Roles.Owner && userId != a.Workspace.OwnerId))
         {
-            throw new ProjectException(ProjectError.Forbidden);
+            throw new ServiceException<ProjectError>(ProjectError.Forbidden);
         }
         var inv = new ProjectInvite
         {
@@ -342,7 +343,7 @@ public sealed class ProjectService(IProjectStore ps, WorkspaceService wss, IUser
         var inv = await ps.GetInviteByIdAsync(inviteId, ct);
         if (inv is null || inv.ProjectId != projectId)
         {
-            throw new ProjectException(ProjectError.InviteNotFound);
+            throw new ServiceException<ProjectError>(ProjectError.InviteNotFound);
         }
         return inv;
     }
@@ -354,7 +355,7 @@ public sealed class ProjectService(IProjectStore ps, WorkspaceService wss, IUser
         var inv = await ps.GetInviteByIdAsync(inviteId, ct);
         if (inv is null || inv.ProjectId != projectId)
         {
-            throw new ProjectException(ProjectError.InviteNotFound);
+            throw new ServiceException<ProjectError>(ProjectError.InviteNotFound);
         }
         a.CallerAdminRole();
         await ps.DeleteInviteAsync(inviteId, ct);
@@ -367,15 +368,15 @@ public sealed class ProjectService(IProjectStore ps, WorkspaceService wss, IUser
         var u = await users.GetByIdAsync(userId, ct);
         if (u?.Email is null || !string.Equals(u.Email, inviteEmail, StringComparison.OrdinalIgnoreCase))
         {
-            throw new ProjectException(ProjectError.InviteNotFound);
+            throw new ServiceException<ProjectError>(ProjectError.InviteNotFound);
         }
     }
 
     /// <summary>Tham gia project bằng token lời mời.</summary>
     public async Task<Project> JoinByTokenAsync(string token, Guid userId, CancellationToken ct)
     {
-        var inv = await ps.GetInviteByTokenAsync(token, ct) ?? throw new ProjectException(ProjectError.InviteNotFound);
-        var p = await ps.GetByIdAsync(inv.ProjectId, ct) ?? throw new ProjectException(ProjectError.NotFound);
+        var inv = await ps.GetInviteByTokenAsync(token, ct) ?? throw new ServiceException<ProjectError>(ProjectError.InviteNotFound);
+        var p = await ps.GetByIdAsync(inv.ProjectId, ct) ?? throw new ServiceException<ProjectError>(ProjectError.NotFound);
         await RequireInviteEmailMatchAsync(inv.Email, userId, ct);
         await ps.AcceptInviteAsync(inv, p, userId, ct);
         return p;
@@ -388,7 +389,7 @@ public sealed class ProjectService(IProjectStore ps, WorkspaceService wss, IUser
         var inv = await ps.GetInviteByIdAsync(inviteId, ct);
         if (inv is null || inv.ProjectId != p.Id || inv.Accepted)
         {
-            throw new ProjectException(ProjectError.InviteNotFound);
+            throw new ServiceException<ProjectError>(ProjectError.InviteNotFound);
         }
         await RequireInviteEmailMatchAsync(inv.Email, userId, ct);
         await ps.AcceptInviteAsync(inv, p, userId, ct);

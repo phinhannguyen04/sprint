@@ -4,8 +4,8 @@ using System.Text;
 namespace Devlane.Application.Common.Security;
 
 /// <summary>
-/// Wire-compatible with Go crypto.Encrypt: "enc:" + base64(nonce[12] | ciphertext | tag[16]), AES-256-GCM,
-/// key = SHA-256(INSTANCE_ENCRYPTION_KEY). Values written by the Go service decrypt here and vice versa.
+/// Định dạng "enc:" + base64(nonce[12] | ciphertext | tag[16]), AES-256-GCM, khoá là SHA-256(INSTANCE_ENCRYPTION_KEY).
+/// Phải giữ nguyên để giải mã được dữ liệu đã lưu.
 /// </summary>
 public static class InstanceCrypto
 {

@@ -1,3 +1,4 @@
+using Devlane.Application.Common;
 using Devlane.Application.Notifications;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -11,10 +12,10 @@ public sealed class ChatErrorsAttribute(string failure) : ApiErrorsAttribute
     {
         var result = context.Exception switch
         {
-            NotifException { Code: NotifError.ChatForbidden } => Error(404, "Not found"),
-            NotifException { Code: NotifError.ChatEmpty } => Error(400, "message is empty"),
-            NotifException { Code: NotifError.ChatTooLong } => Error(400, "message is too long"),
-            NotifException { Code: NotifError.ChatSelf } => Error(400, "cannot message yourself"),
+            ServiceException<NotifError> { Code: NotifError.ChatForbidden } => Error(404, "Not found"),
+            ServiceException<NotifError> { Code: NotifError.ChatEmpty } => Error(400, "message is empty"),
+            ServiceException<NotifError> { Code: NotifError.ChatTooLong } => Error(400, "message is too long"),
+            ServiceException<NotifError> { Code: NotifError.ChatSelf } => Error(400, "cannot message yourself"),
             _ => null,
         };
         if (result is null)

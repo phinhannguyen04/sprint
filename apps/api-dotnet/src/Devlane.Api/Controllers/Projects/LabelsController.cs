@@ -1,8 +1,11 @@
-using Devlane.Api.Errors;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Devlane.Api.Binding;
 using Devlane.Api.Common;
+using Devlane.Api.Contracts.Projects;
+using Devlane.Api.Errors;
 using Devlane.Application.Projects;
+using Devlane.Application.Users;
 using Devlane.Domain.Projects;
 using Devlane.Domain.Users;
 using Microsoft.AspNetCore.Authorization;
@@ -19,27 +22,20 @@ public sealed class LabelsController(
     /// <summary>API: liệt kê nhãn của project.</summary>
     [HttpGet("api/workspaces/{slug}/projects/{projectId}/issue-labels/")]
     [ProjectErrors("Failed to list labels", NotFound = "Not found")]
-    public async Task<IResult> ListIssueLabels([FromRoute] string slug, [FromRoute] string projectId) =>
-        !Guid.TryParse(projectId, out var pid) ? Err(400, "Invalid project ID")
-        : List(await labelService.ListByProjectAsync(slug, pid, HttpContext.Me().Id, HttpContext.RequestAborted), l => l.ToJson());
+    public async Task<IResult> ListIssueLabels([FromRoute] string slug, [RouteGuid("Invalid project ID")] Guid projectId) =>
+        List(await labelService.ListByProjectAsync(slug, projectId, HttpContext.Me().Id, HttpContext.RequestAborted), l => l.ToResponse());
 
     /// <summary>API: tạo nhãn.</summary>
     [HttpPost("api/workspaces/{slug}/projects/{projectId}/issue-labels/")]
     [ProjectErrors("Failed to create label", NotFound = "Not found")]
-    public async Task<IResult> CreateIssueLabel([FromRoute] string slug, [FromRoute] string projectId)
+    public async Task<IResult> CreateIssueLabel([FromRoute] string slug, [RouteGuid("Invalid project ID")] Guid projectId, [JsonBody] CreateLabelRequest? b)
     {
-        if (!Guid.TryParse(projectId, out var pid))
+        if (string.IsNullOrEmpty(b?.Name))
         {
-            return Err(400, "Invalid project ID");
+            return Results.Json(new { error = "Invalid request", detail = "name is required" }, statusCode: 400);
         }
-        var b = await Body.ReadAsync(HttpContext);
-        var name = b?.Str("name");
-        if (b is null || string.IsNullOrEmpty(name))
-        {
-            return Results.Json(new { error = "Invalid request", detail = "Key: 'Name' Error:Field validation for 'Name' failed on the 'required' tag" }, statusCode: 400);
-        }
-        var l = await labelService.CreateAsync(slug, pid, HttpContext.Me().Id, name, b.Str("color") ?? "", HttpContext.RequestAborted);
-        return Results.Json(l.ToJson(), statusCode: 201);
+        var l = await labelService.CreateAsync(slug, projectId, HttpContext.Me().Id, b.Name, b.Color ?? "", HttpContext.RequestAborted);
+        return Results.Json(l.ToResponse(), statusCode: 201);
     }
 
     /// <summary>API: cập nhật nhãn.</summary>
@@ -49,30 +45,14 @@ public sealed class LabelsController(
     [ErrorResponse(ProjectError.Forbidden, 404, "Label not found")]
     public async Task<IResult> UpdateIssueLabel(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string pk
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid label ID")] Guid pk,
+        [JsonBody] UpdateLabelRequest? b
     )
     {
-        if (!Guid.TryParse(projectId, out var pid))
-        {
-            return Err(400, "Invalid project ID");
-        }
-        if (!Guid.TryParse(pk, out var lid))
-        {
-            return Err(400, "Invalid label ID");
-        }
-        var b = await Body.ReadAsync(HttpContext);
-        var name = b?.TryStr("name");
-        if (name == "")
-        {
-            name = null;
-        }
-        var color = b?.TryStr("color");
-        if (color == "")
-        {
-            color = null;
-        }
-        return Ok((await labelService.UpdateAsync(slug, pid, lid, HttpContext.Me().Id, name, color, HttpContext.RequestAborted)).ToJson());
+        var name = string.IsNullOrEmpty(b?.Name) ? null : b.Name;
+        var color = string.IsNullOrEmpty(b?.Color) ? null : b.Color;
+        return Results.Ok((await labelService.UpdateAsync(slug, projectId, pk, HttpContext.Me().Id, name, color, HttpContext.RequestAborted)).ToResponse());
     }
 
     /// <summary>API: xoá nhãn.</summary>
@@ -82,19 +62,11 @@ public sealed class LabelsController(
     [ErrorResponse(ProjectError.Forbidden, 404, "Label not found")]
     public async Task<IResult> DeleteIssueLabel(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string pk
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid label ID")] Guid pk
     )
     {
-        if (!Guid.TryParse(projectId, out var pid))
-        {
-            return Err(400, "Invalid project ID");
-        }
-        if (!Guid.TryParse(pk, out var lid))
-        {
-            return Err(400, "Invalid label ID");
-        }
-        await labelService.DeleteAsync(slug, pid, lid, HttpContext.Me().Id, HttpContext.RequestAborted);
+        await labelService.DeleteAsync(slug, projectId, pk, HttpContext.Me().Id, HttpContext.RequestAborted);
         return Results.NoContent();
     }
 }

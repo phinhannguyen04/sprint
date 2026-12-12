@@ -4,7 +4,7 @@ using Devlane.Domain.Workspaces;
 
 namespace Devlane.Infrastructure.Persistence.Workspaces;
 
-/// <summary>Port of store.WorkspaceStore. Soft delete = set deleted_at (as GORM did).</summary>
+/// <summary>Dữ liệu workspace. Xoá mềm bằng deleted_at.</summary>
 public sealed class WorkspaceStore(IDbConnectionFactory db) : IWorkspaceStore
 {
     private const string WsCols = @"id, name, logo, slug, created_at, updated_at, created_by_id, owner_id,
@@ -40,7 +40,7 @@ public sealed class WorkspaceStore(IDbConnectionFactory db) : IWorkspaceStore
             new { slug, ex = excludeId?.ToString() }) > 0;
     }
 
-    /// <summary>Creates the workspace and its owner membership atomically (Go did two best-effort inserts).</summary>
+    /// <summary>Tạo workspace cùng thành viên chủ sở hữu trong một giao dịch.</summary>
     public async Task CreateWithOwnerAsync(Workspace w, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);

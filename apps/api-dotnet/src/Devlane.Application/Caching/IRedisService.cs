@@ -1,9 +1,8 @@
 namespace Devlane.Application.Caching;
 
 /// <summary>
-/// Optional Redis. When Redis is unreachable the registered instance is <see cref="NullRedisService"/> (Enabled=false):
-/// reads return null/0, writes are no-ops and <c>Allow</c> returns true (fail open), exactly like Go's nil *redis.Client.
-/// Real implementation also swallows nothing: callers that must fail open should catch (see RateLimit).
+/// Redis là tuỳ chọn. Không kết nối được thì dùng <see cref="NullRedisService"/> (Enabled=false): đọc trả null hoặc 0,
+/// ghi không làm gì, <c>Allow</c> trả true. Bản thật không nuốt lỗi: nơi gọi muốn cho qua khi lỗi phải tự bắt (xem RateLimit).
 /// </summary>
 public interface IRedisService
 {

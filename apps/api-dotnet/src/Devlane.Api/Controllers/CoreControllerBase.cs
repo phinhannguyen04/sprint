@@ -14,10 +14,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Devlane.Api.Controllers;
 
-public abstract class CoreControllerBase : ControllerBase
+public abstract class CoreControllerBase : ApiControllerBase
 {
-    /// <summary>Trả về lỗi JSON dạng {"error": ...} với mã trạng thái.</summary>
-    protected static IResult Err(int status, string msg) => Results.Json(new { error = msg }, statusCode: status);
     /// <summary>Tạo tuỳ chọn cho cookie phiên.</summary>
     protected static CookieOptions CookieOpts(HttpContext ctx, TimeSpan? maxAge) => new()
     {
@@ -27,7 +25,6 @@ public abstract class CoreControllerBase : ControllerBase
         Secure = ctx.Request.IsHttps,
         MaxAge = maxAge,
     };
-    // Same JSON keys as Go userResponse (snake_case).
     /// <summary>Chuyển người dùng thành object JSON trả về client.</summary>
     protected static Dictionary<string, object?> UserResponse(User u) => new()
     {

@@ -1,7 +1,7 @@
+using Devlane.Application.Common;
 using Devlane.Application.Common.Interfaces;
 using Devlane.Application.Projects;
 using Devlane.Application.Workspaces;
-using Devlane.Domain.Common;
 using Devlane.Domain.Issues;
 using Devlane.Domain.Projects;
 using Devlane.Domain.Workspaces;
@@ -9,8 +9,8 @@ using Devlane.Domain.Workspaces;
 namespace Devlane.Application.Issues;
 
 /// <summary>
-/// Port of service.AttachmentService. Upload uses a presigned PUT (Go used a POST policy): the response's upload_data is
-/// {url, fields: {}, method: "PUT", headers: {"Content-Type": ...}}. Also the registered <see cref="IAttachmentDownloadAuthorizer"/>.
+/// Tệp đính kèm. Tải lên bằng presigned PUT: upload_data của phản hồi là
+/// {url, fields: {}, method: "PUT", headers: {"Content-Type": ...}}. Đồng thời là <see cref="IAttachmentDownloadAuthorizer"/>.
 /// </summary>
 public sealed class AttachmentService(
     IAttachmentStore store, IssueService issueSvc, IIssueStore issues, IObjectStorage storage,
@@ -83,7 +83,7 @@ public sealed class AttachmentService(
                 ["attributes"] = new Dictionary<string, object?> { ["name"] = name, ["size"] = size },
                 ["asset_url"] = assetUrl,
                 ["issue_id"] = issueId,
-                ["updated_at"] = IssueJson.U(att.CreatedAt),
+                ["updated_at"] = ResponseValues.Utc(att.CreatedAt),
                 ["updated_by"] = userId.ToString(),
                 ["created_by"] = userId.ToString(),
             },
@@ -127,7 +127,7 @@ public sealed class AttachmentService(
                 ["attributes"] = new Dictionary<string, object?> { ["name"] = asset.Name(), ["size"] = asset.AssetSize },
                 ["asset_url"] = "/api/files/" + asset.Asset,
                 ["issue_id"] = issueId,
-                ["updated_at"] = IssueJson.U(att.UpdatedAt),
+                ["updated_at"] = ResponseValues.Utc(att.UpdatedAt),
                 ["updated_by"] = by,
                 ["created_by"] = by,
             });

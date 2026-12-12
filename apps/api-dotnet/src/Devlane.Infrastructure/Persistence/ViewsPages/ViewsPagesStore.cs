@@ -6,7 +6,7 @@ using Devlane.Domain.ViewsPages;
 
 namespace Devlane.Infrastructure.Persistence.ViewsPages;
 
-/// <summary>Port of IssueViewStore, PageStore (+ page_versions), StickyStore, WorkspaceUserLinkStore. Soft delete = set deleted_at.</summary>
+/// <summary>Dữ liệu view, page (kèm page_versions), sticky và liên kết nhanh. Xoá mềm bằng deleted_at.</summary>
 public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
 {
     /// <summary>Chuyển Guid (có thể null) thành chuỗi.</summary>

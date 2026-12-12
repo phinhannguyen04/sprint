@@ -1,3 +1,4 @@
+using Devlane.Application.Common;
 using Devlane.Application.Workspaces;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -11,8 +12,8 @@ public sealed class LeaveWorkspaceErrorsAttribute(string failure) : ApiErrorsAtt
     {
         var result = context.Exception switch
         {
-            WorkspaceException { Code: WsError.NotFound } => Error(404, "Workspace not found"),
-            WorkspaceException { Code: WsError.Forbidden } => Error(400, "Owner cannot leave"),
+            ServiceException<WsError> { Code: WsError.NotFound } => Error(404, "Workspace not found"),
+            ServiceException<WsError> { Code: WsError.Forbidden } => Error(400, "Owner cannot leave"),
             _ => null,
         };
         if (result is null)

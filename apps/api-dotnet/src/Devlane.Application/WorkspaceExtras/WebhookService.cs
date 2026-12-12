@@ -1,23 +1,24 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
+using Devlane.Application.Common;
 using Devlane.Application.Workspaces;
 using Devlane.Domain.Webhooks;
 using Devlane.Domain.Workspaces;
 
 namespace Devlane.Application.WorkspaceExtras;
 
-/// <summary>Port of service.WebhookService CRUD + logs (delivery/dispatch is another feature's job).</summary>
+/// <summary>Quản lý webhook và nhật ký gửi; việc gửi do tính năng khác đảm nhận.</summary>
 public sealed class WebhookService(IWebhookStore hooks, IWorkspaceStore ws)
 {
     /// <summary>Bảo đảm người dùng là quản trị workspace trước khi thao tác webhook.</summary>
     private async Task<Workspace> RequireAdminAsync(string slug, Guid userId, CancellationToken ct)
     {
-        var w = await ws.GetBySlugAsync(slug, ct) ?? throw new ExtrasException(ExError.WebhookWorkspace);
+        var w = await ws.GetBySlugAsync(slug, ct) ?? throw new ServiceException<ExError>(ExError.WebhookWorkspace);
         var role = await ws.GetMemberRoleAsync(w.Id, userId, ct);
         if (role is null || role < Roles.Admin)
         {
-            throw new ExtrasException(ExError.WebhookForbidden);
+            throw new ServiceException<ExError>(ExError.WebhookForbidden);
         }
         return w;
     }
@@ -32,7 +33,7 @@ public sealed class WebhookService(IWebhookStore hooks, IWorkspaceStore ws)
         var w = await RequireAdminAsync(slug, userId, ct);
         if (!ValidUrl(i.Url ?? ""))
         {
-            throw new ExtrasException(ExError.WebhookBadUrl);
+            throw new ServiceException<ExError>(ExError.WebhookBadUrl);
         }
         var h = new Webhook
         {
@@ -56,7 +57,7 @@ public sealed class WebhookService(IWebhookStore hooks, IWorkspaceStore ws)
 
     /// <summary>Lấy webhook của workspace; ném lỗi nếu không tìm thấy.</summary>
     private async Task<Webhook> LoadAsync(Workspace w, Guid id, CancellationToken ct) =>
-        await hooks.GetByIdAsync(w.Id, id, ct) ?? throw new ExtrasException(ExError.WebhookNotFound);
+        await hooks.GetByIdAsync(w.Id, id, ct) ?? throw new ServiceException<ExError>(ExError.WebhookNotFound);
 
     /// <summary>Cập nhật webhook.</summary>
     public async Task<Webhook> UpdateAsync(string slug, Guid userId, Guid id, WebhookInput i, CancellationToken ct)
@@ -67,7 +68,7 @@ public sealed class WebhookService(IWebhookStore hooks, IWorkspaceStore ws)
         {
             if (!ValidUrl(i.Url))
             {
-                throw new ExtrasException(ExError.WebhookBadUrl);
+                throw new ServiceException<ExError>(ExError.WebhookBadUrl);
             }
             h.Url = i.Url.Trim();
         }
@@ -116,7 +117,7 @@ public sealed class WebhookService(IWebhookStore hooks, IWorkspaceStore ws)
         return await hooks.ListLogsAsync(id, 50, ct);
     }
 
-    // ---- URL validation (Go: validWebhookURL / isPublicAddr) ----
+    // ---- Kiểm tra URL: chỉ cho địa chỉ công khai ----
 
     /// <summary>Kiểm tra URL webhook hợp lệ và không trỏ vào địa chỉ nội bộ.</summary>
     public static bool ValidUrl(string raw)

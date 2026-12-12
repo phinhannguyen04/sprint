@@ -1,3 +1,4 @@
+using Devlane.Application.Common;
 using Devlane.Application.Notifications;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -11,8 +12,8 @@ public sealed class SnoozeErrorsAttribute(string failure) : ApiErrorsAttribute
     {
         var result = context.Exception switch
         {
-            NotifException { Code: NotifError.Forbidden } => Error(404, "Not found"),
-            NotifException { Code: NotifError.InvalidSnooze } => Error(400, "Snooze time must be in the future"),
+            ServiceException<NotifError> { Code: NotifError.Forbidden } => Error(404, "Not found"),
+            ServiceException<NotifError> { Code: NotifError.InvalidSnooze } => Error(400, "Snooze time must be in the future"),
             _ => null,
         };
         if (result is null)

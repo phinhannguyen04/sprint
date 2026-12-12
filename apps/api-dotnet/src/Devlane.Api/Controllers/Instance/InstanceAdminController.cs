@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Devlane.Api.Auth;
+using Devlane.Api.Binding;
 using Devlane.Api.Common;
 using Devlane.Api.Contracts.Instance;
 using Devlane.Application.Auth;
@@ -56,7 +57,7 @@ public sealed class InstanceAdminController(
 
     /// <summary>API: cập nhật một nhóm cài đặt (quản trị).</summary>
     [HttpPatch("api/instance/settings/{key}")]
-    public async Task<IResult> UpdateSetting([FromRoute] string key)
+    public async Task<IResult> UpdateSetting([FromRoute] string key, [JsonBody(IgnoreCase = true)] UpdateSettingRequest? body)
     {
         if (!await IsAdmin(HttpContext))
         {
@@ -67,15 +68,7 @@ public sealed class InstanceAdminController(
         {
             return Err(400, "Invalid settings key");
         }
-        JsonObject? req;
-        try
-        {
-            req = (await Request.ReadFromJsonAsync<JsonObject>(HttpContext.RequestAborted))?["value"] as JsonObject;
-        }
-        catch (Exception e) when (e is JsonException or InvalidOperationException or BadHttpRequestException)
-        {
-            req = null;
-        }
+        var req = body?.Value;
         if (req is null)
         {
             return BadReq("value is required");
@@ -93,13 +86,12 @@ public sealed class InstanceAdminController(
 
     /// <summary>API: gửi email thử (quản trị).</summary>
     [HttpPost("api/instance/settings/email/test")]
-    public async Task<IResult> SendTestEmail()
+    public async Task<IResult> SendTestEmail([JsonBody(IgnoreCase = true, NumbersFromStrings = true)] TestEmailRequest? b)
     {
         if (!await IsAdmin(HttpContext))
         {
             return NotAdmin;
         }
-        var b = await Body<TestEmailRequest>(HttpContext);
         if (b is null || string.IsNullOrEmpty(b.Host) || string.IsNullOrEmpty(b.Port) || !InstanceAccountService.IsValidEmail(b.SenderEmail) || string.IsNullOrEmpty(b.Security))
         {
             return Results.Json(new Dictionary<string, object?> { ["error"] = "Invalid email settings", ["detail"] = "host, port, sender_email, security are required" }, statusCode: 400);
@@ -186,14 +178,13 @@ public sealed class InstanceAdminController(
 
     /// <summary>API: quản trị viên tạo tài khoản người dùng.</summary>
     [HttpPost("api/instance/users/")]
-    public async Task<IResult> CreateUser()
+    public async Task<IResult> CreateUser([JsonBody(IgnoreCase = true, NumbersFromStrings = true)] CreateUserRequest? b)
     {
         if (!await IsAdmin(HttpContext))
         {
             return NotAdmin;
         }
         var ct = HttpContext.RequestAborted;
-        var b = await Body<CreateUserRequest>(HttpContext);
         if (b is null || !InstanceAccountService.IsValidEmail(b.Email))
         {
             return BadReq("a valid email is required");
@@ -283,19 +274,18 @@ public sealed class InstanceAdminController(
         {
             return NotAdmin;
         }
-        return Results.Ok((await instanceAdminStore.ListAsync(HttpContext.RequestAborted)).Select(a => a.ToJson()));
+        return Results.Ok((await instanceAdminStore.ListAsync(HttpContext.RequestAborted)).Select(a => a.ToResponse()));
     }
 
     /// <summary>API: thêm quản trị viên instance.</summary>
     [HttpPost("api/instance/admins/")]
-    public async Task<IResult> AddAdmin()
+    public async Task<IResult> AddAdmin([JsonBody(IgnoreCase = true, NumbersFromStrings = true)] AddAdminRequest? b)
     {
         if (!await IsAdmin(HttpContext))
         {
             return NotAdmin;
         }
         var ct = HttpContext.RequestAborted;
-        var b = await Body<AddAdminRequest>(HttpContext);
         if (b is null || !InstanceAccountService.IsValidEmail(b.Email))
         {
             return BadReq("a valid email is required");
@@ -308,7 +298,7 @@ public sealed class InstanceAdminController(
         var existing = await instanceAdminStore.GetByUserIdAsync(u.Id, ct);
         if (existing is not null)
         {
-            return Results.Ok(existing.ToJson());
+            return Results.Ok(existing.ToResponse());
         }
         var role = (int)Roles.Owner;
         if (b.Role is { } r)
@@ -321,7 +311,7 @@ public sealed class InstanceAdminController(
         }
         try
         {
-            return Results.Json((await instanceAdminStore.CreateAsync(u.Id, role, true, ct)).ToJson(), statusCode: 201);
+            return Results.Json((await instanceAdminStore.CreateAsync(u.Id, role, true, ct)).ToResponse(), statusCode: 201);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

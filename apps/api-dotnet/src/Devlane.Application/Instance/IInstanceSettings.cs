@@ -3,8 +3,8 @@ using System.Text.Json.Nodes;
 namespace Devlane.Application.Instance;
 
 /// <summary>
-/// Typed access to instance-level configuration for other features. Inject this instead of touching the stores.
-/// Raw values keep secrets encrypted (wire-compatible with Go); use the Decrypted variants for server-side use.
+/// Đọc cấu hình cấp instance cho các tính năng khác, thay vì dùng store trực tiếp.
+/// Giá trị thô giữ bí mật ở dạng mã hoá; phía server dùng các hàm Decrypted.
 /// </summary>
 public interface IInstanceSettings
 {
@@ -23,6 +23,6 @@ public interface IInstanceSettings
     /// <summary>True when the email section has a non-empty SMTP host.</summary>
     Task<bool> IsSmtpConfiguredAsync(CancellationToken ct = default);
 
-    /// <summary>Raised after an admin saves a section (hot reload hook, Go: OnSectionUpdated).</summary>
+    /// <summary>Phát ra sau khi quản trị viên lưu một mục cấu hình, để nạp lại ngay.</summary>
     event Func<string, Task>? SectionUpdated;
 }

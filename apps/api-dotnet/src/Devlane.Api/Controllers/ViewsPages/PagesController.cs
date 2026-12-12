@@ -1,7 +1,10 @@
-using Devlane.Api.Errors;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Devlane.Api.Binding;
 using Devlane.Api.Common;
+using Devlane.Api.Contracts.ViewsPages;
+using Devlane.Api.Errors;
+using Devlane.Application.Users;
 using Devlane.Application.ViewsPages;
 using Devlane.Domain.Users;
 using Devlane.Domain.ViewsPages;
@@ -45,26 +48,22 @@ public sealed class PagesController(
         {
             opts.OwnerId = HttpContext.Me().Id;
         }
-        return List(await viewsPagesService.ListPagesAsync(slug, QueryGuid(HttpContext, "project_id"), HttpContext.Me().Id, opts, HttpContext.RequestAborted), p => p.ToJson());
+        return List(await viewsPagesService.ListPagesAsync(slug, QueryGuid(HttpContext, "project_id"), HttpContext.Me().Id, opts, HttpContext.RequestAborted), p => p.ToResponse());
     }
 
     /// <summary>API: tạo trang.</summary>
     [HttpPost("api/workspaces/{slug}/pages/")]
     [ViewPageErrors("Failed to create page", ProjectNotFoundAs404 = true)]
-    public async Task<IResult> CreatePage([FromRoute] string slug)
+    public async Task<IResult> CreatePage([FromRoute] string slug, [JsonBody] CreatePageRequest? b)
     {
-        var b = await Body.ReadAsync(HttpContext);
         if (b is null)
         {
             return BadJson();
         }
-        var name = b.Str("name") ?? "";
-        var html = b.Str("description_html") ?? "";
-        var pid = OptGuid(b, "project_id");
-        var par = OptGuid(b, "parent_id");
-        var access = b.Short("access") ?? 0;
-        var p = await viewsPagesService.CreatePageAsync(slug, pid, HttpContext.Me().Id, name, html, access, par, HttpContext.RequestAborted);
-        return Results.Json(p.ToJson(), statusCode: 201);
+        var pid = OptGuid(b.ProjectId, "project_id");
+        var parent = OptGuid(b.ParentId, "parent_id");
+        var p = await viewsPagesService.CreatePageAsync(slug, pid, HttpContext.Me().Id, b.Name ?? "", b.DescriptionHtml ?? "", b.Access ?? 0, parent, HttpContext.RequestAborted);
+        return Results.Json(p.ToResponse(), statusCode: 201);
     }
 
     /// <summary>API: liệt kê các trang được yêu thích.</summary>
@@ -76,80 +75,63 @@ public sealed class PagesController(
     /// <summary>API: lấy một trang.</summary>
     [HttpGet("api/workspaces/{slug}/pages/{pageId}/")]
     [ViewPageErrors("Failed to get page", ProjectNotFoundAs404 = true)]
-    public async Task<IResult> GetPage([FromRoute] string slug, [FromRoute] string pageId) =>
-        !Guid.TryParse(pageId, out var id) ? Err(400, "Invalid page ID")
-        : Results.Ok((await viewsPagesService.GetPageAsync(slug, id, HttpContext.Me().Id, HttpContext.RequestAborted)).ToJson());
+    public async Task<IResult> GetPage([FromRoute] string slug, [RouteGuid("Invalid page ID")] Guid pageId) =>
+        Results.Ok((await viewsPagesService.GetPageAsync(slug, pageId, HttpContext.Me().Id, HttpContext.RequestAborted)).ToResponse());
 
     /// <summary>API: cập nhật thông tin trang.</summary>
     [HttpPatch("api/workspaces/{slug}/pages/{pageId}/")]
     [ViewPageErrors("Failed to update page", ProjectNotFoundAs404 = true)]
-    public async Task<IResult> UpdatePage([FromRoute] string slug, [FromRoute] string pageId)
+    public async Task<IResult> UpdatePage([FromRoute] string slug, [RouteGuid("Invalid page ID")] Guid pageId, [JsonBody] UpdatePageRequest? b)
     {
-        if (!Guid.TryParse(pageId, out var id))
-        {
-            return Err(400, "Invalid page ID");
-        }
-        var b = await Body.ReadAsync(HttpContext);
         if (b is null)
         {
             return BadJson();
         }
-        var m = new PageMetaUpdate { Name = b.Str("name"), Access = b.Short("access"), ParentId = OptGuid(b, "parent_id"), ClearParent = b.Bool("clear_parent") ?? false };
-        if (b.Root.TryGetProperty("logo_props", out var lp))
+        var m = new PageMetaUpdate { Name = b.Name, Access = b.Access, ParentId = OptGuid(b.ParentId, "parent_id"), ClearParent = b.ClearParent ?? false };
+        if (b.LogoProps.ValueKind != JsonValueKind.Undefined)
         {
             m.SetLogoProps = true;
-            if (lp.ValueKind != JsonValueKind.Null)
+            if (b.LogoProps.ValueKind != JsonValueKind.Null)
             {
-                if (lp.ValueKind != JsonValueKind.Object)
+                if (b.LogoProps.ValueKind != JsonValueKind.Object)
                 {
-                    return Results.Json(new { error = "Invalid logo_props", detail = "json: cannot unmarshal into Go value of type model.JSONMap" }, statusCode: 400);
+                    return Results.Json(new { error = "Invalid logo_props", detail = "logo_props must be an object" }, statusCode: 400);
                 }
-                m.LogoProps = lp.GetRawText();
+                m.LogoProps = b.LogoProps.GetRawText();
             }
         }
-        return Results.Ok((await viewsPagesService.UpdateMetaAsync(slug, id, HttpContext.Me().Id, m, HttpContext.RequestAborted)).ToJson());
+        return Results.Ok((await viewsPagesService.UpdateMetaAsync(slug, pageId, HttpContext.Me().Id, m, HttpContext.RequestAborted)).ToResponse());
     }
 
     /// <summary>API: xoá trang.</summary>
     [HttpDelete("api/workspaces/{slug}/pages/{pageId}/")]
     [ViewPageErrors("Failed to delete page", ProjectNotFoundAs404 = true)]
-    public async Task<IResult> DeletePage([FromRoute] string slug, [FromRoute] string pageId)
+    public async Task<IResult> DeletePage([FromRoute] string slug, [RouteGuid("Invalid page ID")] Guid pageId)
     {
-        if (!Guid.TryParse(pageId, out var id))
-        {
-            return Err(400, "Invalid page ID");
-        }
-        await viewsPagesService.DeletePageAsync(slug, id, HttpContext.Me().Id, HttpContext.RequestAborted);
+        await viewsPagesService.DeletePageAsync(slug, pageId, HttpContext.Me().Id, HttpContext.RequestAborted);
         return Results.NoContent();
     }
 
     /// <summary>API: liệt kê trang con.</summary>
     [HttpGet("api/workspaces/{slug}/pages/{pageId}/children/")]
     [ViewPageErrors("Failed to list sub-pages", ProjectNotFoundAs404 = true)]
-    public async Task<IResult> GetChildren([FromRoute] string slug, [FromRoute] string pageId) =>
-        !Guid.TryParse(pageId, out var id) ? Err(400, "Invalid page ID")
-        : List(await viewsPagesService.ListChildrenAsync(slug, id, HttpContext.Me().Id, HttpContext.RequestAborted), p => p.ToJson());
+    public async Task<IResult> GetChildren([FromRoute] string slug, [RouteGuid("Invalid page ID")] Guid pageId) =>
+        List(await viewsPagesService.ListChildrenAsync(slug, pageId, HttpContext.Me().Id, HttpContext.RequestAborted), p => p.ToResponse());
 
     /// <summary>API: cập nhật nội dung trang.</summary>
     [HttpPatch("api/workspaces/{slug}/pages/{pageId}/content/")]
     [ViewPageErrors("Failed to save", ProjectNotFoundAs404 = true)]
-    public async Task<IResult> UpdateContent([FromRoute] string slug, [FromRoute] string pageId)
+    public async Task<IResult> UpdateContent([FromRoute] string slug, [RouteGuid("Invalid page ID")] Guid pageId, [JsonBody] UpdatePageContentRequest? b)
     {
-        if (!Guid.TryParse(pageId, out var id))
-        {
-            return Err(400, "Invalid page ID");
-        }
-        var b = await Body.ReadAsync(HttpContext);
         if (b is null)
         {
             return BadJson();
         }
-        var html = b.Str("description_html");
-        if (html is null)
+        if (b.DescriptionHtml is null)
         {
-            return Results.Json(new { error = "Invalid request", detail = "Key: 'DescriptionHTML' Error:Field validation for 'DescriptionHTML' failed on the 'required' tag" }, statusCode: 400);
+            return Results.Json(new { error = "Invalid request", detail = "description_html is required" }, statusCode: 400);
         }
-        return Results.Ok((await viewsPagesService.UpdateContentAsync(slug, id, HttpContext.Me().Id, html, HttpContext.RequestAborted)).ToJson());
+        return Results.Ok((await viewsPagesService.UpdateContentAsync(slug, pageId, HttpContext.Me().Id, b.DescriptionHtml, HttpContext.RequestAborted)).ToResponse());
     }
 
     /// <summary>API: khoá hoặc mở khoá trang.</summary>
@@ -200,70 +182,50 @@ public sealed class PagesController(
     /// <summary>API: nhân bản trang.</summary>
     [HttpPost("api/workspaces/{slug}/pages/{pageId}/duplicate/")]
     [ViewPageErrors("Failed to duplicate page", ProjectNotFoundAs404 = true)]
-    public async Task<IResult> Duplicate([FromRoute] string slug, [FromRoute] string pageId)
+    public async Task<IResult> Duplicate([FromRoute] string slug, [RouteGuid("Invalid page ID")] Guid pageId)
     {
-        if (!Guid.TryParse(pageId, out var id))
-        {
-            return Err(400, "Invalid page ID");
-        }
-        return Results.Json((await viewsPagesService.DuplicateAsync(slug, id, HttpContext.Me().Id, HttpContext.RequestAborted)).ToJson(), statusCode: 201);
+        return Results.Json((await viewsPagesService.DuplicateAsync(slug, pageId, HttpContext.Me().Id, HttpContext.RequestAborted)).ToResponse(), statusCode: 201);
     }
 
     /// <summary>API: chuyển trang sang project khác.</summary>
     [HttpPost("api/workspaces/{slug}/pages/{pageId}/move/")]
     [ViewPageErrors("Failed to move page", ProjectNotFoundAs404 = true)]
-    public async Task<IResult> Move([FromRoute] string slug, [FromRoute] string pageId)
+    public async Task<IResult> Move([FromRoute] string slug, [RouteGuid("Invalid page ID")] Guid pageId, [JsonBody] MovePageRequest? b)
     {
-        if (!Guid.TryParse(pageId, out var id))
-        {
-            return Err(400, "Invalid page ID");
-        }
-        var b = await Body.ReadAsync(HttpContext);
-        string? t = null;
-        try
-        {
-            t = b?.Str("target_project_id");
-        }
-        catch (BadBody) { /* treated as missing */ }
-        if (string.IsNullOrEmpty(t))
+        if (string.IsNullOrEmpty(b?.TargetProjectId))
         {
             return Err(400, "target_project_id is required");
         }
-        if (!Guid.TryParse(t, out var target))
+        if (!Guid.TryParse(b.TargetProjectId, out var target))
         {
             return Err(400, "Invalid target project ID");
         }
-        return Results.Ok((await viewsPagesService.MoveAsync(slug, id, HttpContext.Me().Id, target, HttpContext.RequestAborted)).ToJson());
+        return Results.Ok((await viewsPagesService.MoveAsync(slug, pageId, HttpContext.Me().Id, target, HttpContext.RequestAborted)).ToResponse());
     }
 
     /// <summary>API: liệt kê phiên bản của trang.</summary>
     [HttpGet("api/workspaces/{slug}/pages/{pageId}/versions/")]
     [ViewPageErrors("Failed to list versions", ProjectNotFoundAs404 = true)]
-    public async Task<IResult> ListVersions([FromRoute] string slug, [FromRoute] string pageId) =>
-        !Guid.TryParse(pageId, out var id) ? Err(400, "Invalid page ID")
-        : List(await viewsPagesService.ListVersionsAsync(slug, id, HttpContext.Me().Id, HttpContext.RequestAborted), v => v.ToJson());
+    public async Task<IResult> ListVersions([FromRoute] string slug, [RouteGuid("Invalid page ID")] Guid pageId) =>
+        List(await viewsPagesService.ListVersionsAsync(slug, pageId, HttpContext.Me().Id, HttpContext.RequestAborted), v => v.ToResponse());
 
     /// <summary>API: lấy một phiên bản trang.</summary>
     [HttpGet("api/workspaces/{slug}/pages/{pageId}/versions/{versionId}/")]
     [ViewPageErrors("Failed to get version", ProjectNotFoundAs404 = true)]
     public async Task<IResult> GetVersion(
         [FromRoute] string slug,
-        [FromRoute] string pageId,
-        [FromRoute] string versionId
+        [RouteGuid("Invalid page ID")] Guid pageId,
+        [RouteGuid("Invalid version ID")] Guid versionId
     ) =>
-        !Guid.TryParse(pageId, out var id) ? Err(400, "Invalid page ID")
-        : !Guid.TryParse(versionId, out var vid) ? Err(400, "Invalid version ID")
-        : Results.Ok((await viewsPagesService.GetVersionAsync(slug, id, vid, HttpContext.Me().Id, HttpContext.RequestAborted)).ToJson());
+        Results.Ok((await viewsPagesService.GetVersionAsync(slug, pageId, versionId, HttpContext.Me().Id, HttpContext.RequestAborted)).ToResponse());
 
     /// <summary>API: khôi phục một phiên bản trang.</summary>
     [HttpPost("api/workspaces/{slug}/pages/{pageId}/versions/{versionId}/restore/")]
     [ViewPageErrors("Failed to restore version", ProjectNotFoundAs404 = true)]
     public async Task<IResult> Restore(
         [FromRoute] string slug,
-        [FromRoute] string pageId,
-        [FromRoute] string versionId
+        [RouteGuid("Invalid page ID")] Guid pageId,
+        [RouteGuid("Invalid version ID")] Guid versionId
     ) =>
-        !Guid.TryParse(pageId, out var id) ? Err(400, "Invalid page ID")
-        : !Guid.TryParse(versionId, out var vid) ? Err(400, "Invalid version ID")
-        : Results.Ok((await viewsPagesService.RestoreVersionAsync(slug, id, vid, HttpContext.Me().Id, HttpContext.RequestAborted)).ToJson());
+        Results.Ok((await viewsPagesService.RestoreVersionAsync(slug, pageId, versionId, HttpContext.Me().Id, HttpContext.RequestAborted)).ToResponse());
 }

@@ -7,9 +7,9 @@ using Oracle.ManagedDataAccess.Client;
 namespace Devlane.Infrastructure.Persistence.Issues;
 
 /// <summary>
-/// Port of store.IssueStore. Public for other features (cycles, modules, intake, epics, github, export, ...):
-/// GetByIdAsync, GetByProjectAndSequenceAsync, ListByIdsAsync, CreateAsync (allocates sequence_id), UpdateFieldsAsync, SoftDeleteAsync,
-/// assignee/label/relation helpers, HydrateAsync (fills assignee/label/cycle/module ids).
+/// Truy cập dữ liệu work item, dùng chung cho cycle, module, intake, epic, GitHub, export:
+/// GetByIdAsync, GetByProjectAndSequenceAsync, ListByIdsAsync, CreateAsync (cấp sequence_id), UpdateFieldsAsync, SoftDeleteAsync,
+/// các hàm assignee, label, relation và HydrateAsync (điền id assignee, label, cycle, module).
 /// </summary>
 public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
 {

@@ -4,7 +4,7 @@ using Devlane.Domain.Integrations;
 
 namespace Devlane.Infrastructure.Persistence.Integrations;
 
-/// <summary>Port of SlackChannelLinkStore.</summary>
+/// <summary>Liên kết giữa project và kênh Slack.</summary>
 public sealed class SlackLinkStore(IDbConnectionFactory db) : ISlackLinkStore
 {
     private const string Cols = @"id, workspace_integration_id, project_id, workspace_id, channel_id, channel_name, events, actor_id, created_at, updated_at,

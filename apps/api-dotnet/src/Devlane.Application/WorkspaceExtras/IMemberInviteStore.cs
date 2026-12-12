@@ -35,6 +35,6 @@ public interface IMemberInviteStore
     /// <summary>Xoá mềm một lời mời.</summary>
     Task SoftDeleteInviteAsync(Guid id, CancellationToken ct);
 
-    /// <summary>Marks the invite accepted and adds/revives the membership atomically (Go: upsertWorkspaceMember).</summary>
+    /// <summary>Đánh dấu đã nhận lời mời và thêm hoặc khôi phục thành viên trong một giao dịch.</summary>
     Task AcceptAsync(WorkspaceInvite inv, Guid workspaceId, Guid userId, CancellationToken ct);
 }

@@ -4,7 +4,7 @@ using Devlane.Application.Messaging;
 
 namespace Devlane.Infrastructure.Messaging;
 
-/// <summary>Consumes the imports queue (Go: queue.HandleImport).</summary>
+/// <summary>Xử lý hàng đợi import.</summary>
 public sealed class ImportQueueHandler(IServiceProvider sp) : IQueueHandler
 {
     public string Queue => Queues.Imports;

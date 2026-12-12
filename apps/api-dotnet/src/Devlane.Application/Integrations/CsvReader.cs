@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Devlane.Application.Integrations;
 
-/// <summary>RFC 4180 reader matching Go encoding/csv defaults used by the importer (TrimLeadingSpace, ragged rows allowed, empty lines skipped).</summary>
+/// <summary>Đọc CSV theo RFC 4180 cho chức năng import: bỏ khoảng trắng đầu trường, chấp nhận dòng lệch số cột, bỏ dòng trống.</summary>
 public static class CsvReader
 {
     /// <summary>Phân tích nội dung CSV thành danh sách dòng và ô.</summary>

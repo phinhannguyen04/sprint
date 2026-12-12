@@ -1,8 +1,9 @@
+using Devlane.Application.Common;
 using Devlane.Domain.Projects;
 
 namespace Devlane.Application.Projects;
 
-/// <summary>Port of service.LabelService.</summary>
+/// <summary>Nhãn của project.</summary>
 public sealed class LabelService(ILabelStore ls, ProjectService projects)
 {
     /// <summary>Kiểm tra quyền truy cập project của người dùng.</summary>
@@ -33,7 +34,7 @@ public sealed class LabelService(ILabelStore ls, ProjectService projects)
         // Workspace match protects workspace-level labels (ProjectId == null) as well.
         if (l is null || l.WorkspaceId != a.Workspace.Id || (l.ProjectId is { } pid && pid != projectId))
         {
-            throw new ProjectException(ProjectError.LabelNotFound);
+            throw new ServiceException<ProjectError>(ProjectError.LabelNotFound);
         }
         return l;
     }

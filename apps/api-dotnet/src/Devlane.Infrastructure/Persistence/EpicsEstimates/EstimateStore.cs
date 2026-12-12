@@ -1,7 +1,7 @@
 using Dapper;
 using Devlane.Application.EpicsEstimates;
-using Devlane.Domain.Common;
 using Devlane.Domain.EpicsEstimates;
+using Devlane.Infrastructure.Persistence;
 
 namespace Devlane.Infrastructure.Persistence.EpicsEstimates;
 
@@ -27,8 +27,8 @@ public sealed class EstimateStore(IDbConnectionFactory db) : IEstimateStore
                 pid = e.ProjectId.ToString(),
                 ws = e.WorkspaceId.ToString(),
                 now = e.CreatedAt,
-                cby = EpicJson.S(e.CreatedById),
-                uby = EpicJson.S(e.UpdatedById),
+                cby = DbId.Of(e.CreatedById),
+                uby = DbId.Of(e.UpdatedById),
             });
     }
 
@@ -52,7 +52,7 @@ public sealed class EstimateStore(IDbConnectionFactory db) : IEstimateStore
         using var c = await db.OpenAsync(ct);
         e.UpdatedAt = DateTime.UtcNow;
         await c.ExecuteAsync(@"UPDATE estimates SET name = :name, description = :descr, type = :typ, last_used = :lu, updated_at = :now, updated_by_id = :uby WHERE id = :id",
-            new { name = e.Name, descr = new ClobParam(e.Description), typ = e.Type, lu = e.LastUsed ? 1 : 0, now = e.UpdatedAt, uby = EpicJson.S(e.UpdatedById), id = e.Id.ToString() });
+            new { name = e.Name, descr = new ClobParam(e.Description), typ = e.Type, lu = e.LastUsed ? 1 : 0, now = e.UpdatedAt, uby = DbId.Of(e.UpdatedById), id = e.Id.ToString() });
     }
 
     /// <inheritdoc />

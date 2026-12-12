@@ -1,5 +1,3 @@
-using Devlane.Domain.Common;
-
 namespace Devlane.Domain.EpicsEstimates;
 
 public sealed class EstimatePoint
@@ -15,24 +13,4 @@ public sealed class EstimatePoint
     public DateTime UpdatedAt { get; set; }
     public Guid? CreatedById { get; set; }
     public Guid? UpdatedById { get; set; }
-
-    /// <summary>Chuyển điểm ước lượng thành object JSON để trả về client.</summary>
-    public Dictionary<string, object?> ToJson()
-    {
-        var d = new Dictionary<string, object?>
-        {
-            ["id"] = Id,
-            ["estimate_id"] = EstimateId,
-            ["key"] = PointKey,
-            ["description"] = Description ?? "",
-            ["value"] = PointValue,
-            ["project_id"] = ProjectId,
-            ["workspace_id"] = WorkspaceId,
-            ["created_at"] = EpicJson.U(CreatedAt),
-            ["updated_at"] = EpicJson.U(UpdatedAt),
-        };
-        EpicJson.Put(d, "created_by_id", CreatedById);
-        EpicJson.Put(d, "updated_by_id", UpdatedById);
-        return d;
-    }
 }

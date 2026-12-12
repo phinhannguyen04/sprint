@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using Devlane.Application.Common;
 using Devlane.Application.Projects;
 using Devlane.Application.Workspaces;
 using Devlane.Domain.Projects;
@@ -7,7 +8,7 @@ using Devlane.Domain.ViewsPages;
 
 namespace Devlane.Application.ViewsPages;
 
-/// <summary>Port of IssueViewService, PageService, StickyService and WorkspaceLinkService.</summary>
+/// <summary>Nghiệp vụ view, page, sticky và liên kết nhanh.</summary>
 public sealed class ViewsPagesService(IViewsPagesStore st, WorkspaceService wss, ProjectService projects, IFavoriteStore favs)
 {
     // ---------- guards ----------
@@ -18,9 +19,9 @@ public sealed class ViewsPagesService(IViewsPagesStore st, WorkspaceService wss,
         {
             return (await wss.GetWithRoleAsync(slug, userId, ct)).Workspace.Id;
         }
-        catch (WorkspaceException)
+        catch (ServiceException<WsError>)
         {
-            throw new VpException(VpError.Forbidden);
+            throw new ServiceException<VpError>(VpError.Forbidden);
         }
     }
 
@@ -31,9 +32,9 @@ public sealed class ViewsPagesService(IViewsPagesStore st, WorkspaceService wss,
         {
             await projects.GetWithRoleAsync(slug, projectId, userId, ct, wsMissingIsForbidden: true);
         }
-        catch (ProjectException e)
+        catch (ServiceException<ProjectError> e)
         {
-            throw new VpException(e.Code == ProjectError.Forbidden ? VpError.Forbidden : VpError.ProjectNotFound);
+            throw new ServiceException<VpError>(e.Code == ProjectError.Forbidden ? VpError.Forbidden : VpError.ProjectNotFound);
         }
     }
 
@@ -103,10 +104,10 @@ public sealed class ViewsPagesService(IViewsPagesStore st, WorkspaceService wss,
     /// <summary>Lấy view thuộc workspace; ném lỗi nếu không tìm thấy.</summary>
     private async Task<IssueView> ViewInWorkspaceAsync(Guid ws, Guid viewId, CancellationToken ct)
     {
-        var v = await st.GetViewAsync(viewId, ct) ?? throw new VpException(VpError.ViewNotFound);
+        var v = await st.GetViewAsync(viewId, ct) ?? throw new ServiceException<VpError>(VpError.ViewNotFound);
         if (v.WorkspaceId != ws)
         {
-            throw new VpException(VpError.ViewNotFound);
+            throw new ServiceException<VpError>(VpError.ViewNotFound);
         }
         return v;
     }
@@ -125,10 +126,10 @@ public sealed class ViewsPagesService(IViewsPagesStore st, WorkspaceService wss,
         JsonObject? query, JsonObject? filters, JsonObject? displayFilters, JsonObject? displayProperties, CancellationToken ct)
     {
         await WorkspaceAccessAsync(slug, userId, ct);
-        var v = await st.GetViewAsync(viewId, ct) ?? throw new VpException(VpError.ViewNotFound);
+        var v = await st.GetViewAsync(viewId, ct) ?? throw new ServiceException<VpError>(VpError.ViewNotFound);
         if (v.OwnedById != userId)
         {
-            throw new VpException(VpError.ViewNotFound);
+            throw new ServiceException<VpError>(VpError.ViewNotFound);
         }
         if (name != "")
         {
@@ -162,10 +163,10 @@ public sealed class ViewsPagesService(IViewsPagesStore st, WorkspaceService wss,
     public async Task DeleteViewAsync(string slug, Guid viewId, Guid userId, CancellationToken ct)
     {
         await WorkspaceAccessAsync(slug, userId, ct);
-        var v = await st.GetViewAsync(viewId, ct) ?? throw new VpException(VpError.ViewNotFound);
+        var v = await st.GetViewAsync(viewId, ct) ?? throw new ServiceException<VpError>(VpError.ViewNotFound);
         if (v.OwnedById != userId)
         {
-            throw new VpException(VpError.ViewNotFound);
+            throw new ServiceException<VpError>(VpError.ViewNotFound);
         }
         await st.DeleteViewAsync(viewId, ct);
     }
@@ -231,14 +232,14 @@ public sealed class ViewsPagesService(IViewsPagesStore st, WorkspaceService wss,
         {
             wsId = (await wss.GetWithRoleAsync(slug, userId, ct)).Workspace.Id;
         }
-        catch (WorkspaceException)
+        catch (ServiceException<WsError>)
         {
-            throw new VpException(VpError.PageNotFound);
+            throw new ServiceException<VpError>(VpError.PageNotFound);
         } // missing workspace / non-member: both 404 "Not found"
-        var p = await st.GetPageAsync(pageId, ct) ?? throw new VpException(VpError.PageNotFound);
+        var p = await st.GetPageAsync(pageId, ct) ?? throw new ServiceException<VpError>(VpError.PageNotFound);
         if (p.WorkspaceId != wsId || !CanView(p, userId, true))
         {
-            throw new VpException(VpError.PageNotFound);
+            throw new ServiceException<VpError>(VpError.PageNotFound);
         }
         return p;
     }
@@ -300,9 +301,9 @@ public sealed class ViewsPagesService(IViewsPagesStore st, WorkspaceService wss,
             {
                 await LoadAndCheckViewAsync(slug, par, userId, ct);
             }
-            catch (VpException)
+            catch (ServiceException<VpError>)
             {
-                throw new VpException(VpError.PageBadParent);
+                throw new ServiceException<VpError>(VpError.PageBadParent);
             }
         }
         var p = new Page
@@ -337,11 +338,11 @@ public sealed class ViewsPagesService(IViewsPagesStore st, WorkspaceService wss,
         var p = await LoadAndCheckViewAsync(slug, pageId, userId, ct);
         if (!CanEditMeta(p, userId, true))
         {
-            throw new VpException(VpError.PageReadOnly);
+            throw new ServiceException<VpError>(VpError.PageReadOnly);
         }
         if (p.ArchivedAt is not null)
         {
-            throw new VpException(VpError.PageArchived);
+            throw new ServiceException<VpError>(VpError.PageArchived);
         }
         if (m.Name is not null)
         {
@@ -351,7 +352,7 @@ public sealed class ViewsPagesService(IViewsPagesStore st, WorkspaceService wss,
         {
             if (a != PageAccess.Public && a != PageAccess.Private)
             {
-                throw new VpException(VpError.PageBadRequest);
+                throw new ServiceException<VpError>(VpError.PageBadRequest);
             }
             p.AccessLevel = a;
         }
@@ -378,22 +379,22 @@ public sealed class ViewsPagesService(IViewsPagesStore st, WorkspaceService wss,
     {
         if (parentId == page.Id)
         {
-            throw new VpException(VpError.PageBadParent);
+            throw new ServiceException<VpError>(VpError.PageBadParent);
         }
         Page cursor;
         try
         {
             cursor = await LoadAndCheckViewAsync(slug, parentId, userId, ct);
         }
-        catch (VpException)
+        catch (ServiceException<VpError>)
         {
-            throw new VpException(VpError.PageBadParent);
+            throw new ServiceException<VpError>(VpError.PageBadParent);
         }
         for (var i = 0; i < 64 && cursor.ParentId is not null; i++)
         {
             if (cursor.ParentId == page.Id)
             {
-                throw new VpException(VpError.PageBadParent);
+                throw new ServiceException<VpError>(VpError.PageBadParent);
             }
             var next = await st.GetPageAsync(cursor.ParentId.Value, ct);
             if (next is null)
@@ -410,17 +411,17 @@ public sealed class ViewsPagesService(IViewsPagesStore st, WorkspaceService wss,
         var p = await LoadAndCheckViewAsync(slug, pageId, userId, ct);
         if (!CanEditMeta(p, userId, true))
         {
-            throw new VpException(VpError.PageReadOnly);
+            throw new ServiceException<VpError>(VpError.PageReadOnly);
         }
         if (p.ArchivedAt is not null)
         {
-            throw new VpException(VpError.PageArchived);
+            throw new ServiceException<VpError>(VpError.PageArchived);
         }
         await ProjectAccessAsync(slug, targetProjectId, userId, ct);
         var projectIds = await st.ListProjectIdsForPageAsync(pageId, ct);
         if (projectIds.Count == 1 && projectIds[0] == targetProjectId)
         {
-            throw new VpException(VpError.PageSameProject);
+            throw new ServiceException<VpError>(VpError.PageSameProject);
         }
         var subtree = await st.SubtreePagesAsync(pageId, p.WorkspaceId, ct);
         var ids = new List<Guid>();
@@ -428,15 +429,15 @@ public sealed class ViewsPagesService(IViewsPagesStore st, WorkspaceService wss,
         {
             if (!CanEditMeta(s, userId, true))
             {
-                throw new VpException(VpError.PageReadOnly);
+                throw new ServiceException<VpError>(VpError.PageReadOnly);
             }
             ids.Add(s.Id);
         }
         if (!await st.MoveTreeToProjectAsync(pageId, ids, targetProjectId, p.WorkspaceId, userId, ct))
         {
-            throw new VpException(VpError.PageMoveConflict);
+            throw new ServiceException<VpError>(VpError.PageMoveConflict);
         }
-        return await st.GetPageAsync(pageId, ct) ?? throw new VpException(VpError.RowMissing);
+        return await st.GetPageAsync(pageId, ct) ?? throw new ServiceException<VpError>(VpError.RowMissing);
     }
 
     /// <summary>Cập nhật nội dung trang và lưu phiên bản.</summary>
@@ -447,13 +448,13 @@ public sealed class ViewsPagesService(IViewsPagesStore st, WorkspaceService wss,
         {
             if (p.ArchivedAt is not null)
             {
-                throw new VpException(VpError.PageArchived);
+                throw new ServiceException<VpError>(VpError.PageArchived);
             }
             if (p.IsLocked)
             {
-                throw new VpException(VpError.PageLocked);
+                throw new ServiceException<VpError>(VpError.PageLocked);
             }
-            throw new VpException(VpError.PageReadOnly);
+            throw new ServiceException<VpError>(VpError.PageReadOnly);
         }
         await st.UpdatePageContentAsync(p.Id, html, userId, ct);
         p.DescriptionHtml = html;
@@ -468,7 +469,7 @@ public sealed class ViewsPagesService(IViewsPagesStore st, WorkspaceService wss,
         var p = await LoadAndCheckViewAsync(slug, pageId, userId, ct);
         if (!CanEditMeta(p, userId, true))
         {
-            throw new VpException(VpError.PageReadOnly);
+            throw new ServiceException<VpError>(VpError.PageReadOnly);
         }
         await st.SetLockedAsync(p.Id, lockIt, ct);
     }
@@ -479,7 +480,7 @@ public sealed class ViewsPagesService(IViewsPagesStore st, WorkspaceService wss,
         var p = await LoadAndCheckViewAsync(slug, pageId, userId, ct);
         if (!CanEditMeta(p, userId, true))
         {
-            throw new VpException(VpError.PageReadOnly);
+            throw new ServiceException<VpError>(VpError.PageReadOnly);
         }
         if (archive)
         {
@@ -497,11 +498,11 @@ public sealed class ViewsPagesService(IViewsPagesStore st, WorkspaceService wss,
         var p = await LoadAndCheckViewAsync(slug, pageId, userId, ct);
         if (!CanEditMeta(p, userId, true))
         {
-            throw new VpException(VpError.PageReadOnly);
+            throw new ServiceException<VpError>(VpError.PageReadOnly);
         }
         if (p.ArchivedAt is null)
         {
-            throw new VpException(VpError.PageNotArchived);
+            throw new ServiceException<VpError>(VpError.PageNotArchived);
         }
         await st.DeletePageAsync(p.Id, ct);
     }
@@ -542,7 +543,7 @@ public sealed class ViewsPagesService(IViewsPagesStore st, WorkspaceService wss,
         var v = await st.GetVersionAsync(versionId, ct);
         if (v is null || v.PageId != p.Id)
         {
-            throw new VpException(VpError.PageNotFound);
+            throw new ServiceException<VpError>(VpError.PageNotFound);
         }
         return v;
     }
@@ -553,12 +554,12 @@ public sealed class ViewsPagesService(IViewsPagesStore st, WorkspaceService wss,
         var p = await LoadAndCheckViewAsync(slug, pageId, userId, ct);
         if (!CanEditContent(p, userId, true))
         {
-            throw new VpException(VpError.PageReadOnly);
+            throw new ServiceException<VpError>(VpError.PageReadOnly);
         }
         var v = await st.GetVersionAsync(versionId, ct);
         if (v is null || v.PageId != p.Id)
         {
-            throw new VpException(VpError.PageNotFound);
+            throw new ServiceException<VpError>(VpError.PageNotFound);
         }
         var html = v.DescriptionHtml ?? "";
         await st.UpdatePageContentAsync(p.Id, html, userId, ct);
@@ -642,10 +643,10 @@ public sealed class ViewsPagesService(IViewsPagesStore st, WorkspaceService wss,
     public async Task<Sticky> UpdateStickyAsync(string slug, Guid id, Guid userId, string name, string description, string color, CancellationToken ct)
     {
         await WorkspaceAccessAsync(slug, userId, ct);
-        var s = await st.GetStickyAsync(id, ct) ?? throw new VpException(VpError.RowMissing);
+        var s = await st.GetStickyAsync(id, ct) ?? throw new ServiceException<VpError>(VpError.RowMissing);
         if (s.OwnerId != userId)
         {
-            throw new VpException(VpError.Forbidden);
+            throw new ServiceException<VpError>(VpError.Forbidden);
         }
         if (name != "")
         {
@@ -667,10 +668,10 @@ public sealed class ViewsPagesService(IViewsPagesStore st, WorkspaceService wss,
     public async Task DeleteStickyAsync(string slug, Guid id, Guid userId, CancellationToken ct)
     {
         await WorkspaceAccessAsync(slug, userId, ct);
-        var s = await st.GetStickyAsync(id, ct) ?? throw new VpException(VpError.RowMissing);
+        var s = await st.GetStickyAsync(id, ct) ?? throw new ServiceException<VpError>(VpError.RowMissing);
         if (s.OwnerId != userId)
         {
-            throw new VpException(VpError.Forbidden);
+            throw new ServiceException<VpError>(VpError.Forbidden);
         }
         await st.DeleteStickyAsync(id, ct);
     }
@@ -693,10 +694,10 @@ public sealed class ViewsPagesService(IViewsPagesStore st, WorkspaceService wss,
     public async Task<WorkspaceUserLink> UpdateLinkAsync(string slug, Guid id, Guid userId, string title, string url, CancellationToken ct)
     {
         await WorkspaceAccessAsync(slug, userId, ct);
-        var l = await st.GetLinkAsync(id, ct) ?? throw new VpException(VpError.RowMissing);
+        var l = await st.GetLinkAsync(id, ct) ?? throw new ServiceException<VpError>(VpError.RowMissing);
         if (l.OwnerId != userId)
         {
-            throw new VpException(VpError.Forbidden);
+            throw new ServiceException<VpError>(VpError.Forbidden);
         }
         if (title != "")
         {
@@ -714,10 +715,10 @@ public sealed class ViewsPagesService(IViewsPagesStore st, WorkspaceService wss,
     public async Task DeleteLinkAsync(string slug, Guid id, Guid userId, CancellationToken ct)
     {
         await WorkspaceAccessAsync(slug, userId, ct);
-        var l = await st.GetLinkAsync(id, ct) ?? throw new VpException(VpError.RowMissing);
+        var l = await st.GetLinkAsync(id, ct) ?? throw new ServiceException<VpError>(VpError.RowMissing);
         if (l.OwnerId != userId)
         {
-            throw new VpException(VpError.Forbidden);
+            throw new ServiceException<VpError>(VpError.Forbidden);
         }
         await st.DeleteLinkAsync(id, ct);
     }

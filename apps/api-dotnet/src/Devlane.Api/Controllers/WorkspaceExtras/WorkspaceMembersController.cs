@@ -1,7 +1,11 @@
-using Devlane.Api.Errors;
 using System.Globalization;
 using System.Text.Json;
+using Devlane.Api.Binding;
 using Devlane.Api.Common;
+using Devlane.Api.Contracts.WorkspaceExtras;
+using Devlane.Api.Errors;
+using Devlane.Application.Users;
+using Devlane.Application.Webhooks;
 using Devlane.Application.WorkspaceExtras;
 using Devlane.Application.Workspaces;
 using Devlane.Domain.Users;
@@ -30,55 +34,41 @@ public sealed class WorkspaceMembersController(
     /// <summary>API: lấy một thành viên workspace.</summary>
     [HttpGet("api/workspaces/{slug}/members/{pk}/")]
     [MemberErrors("Failed to get member")]
-    public async Task<IResult> GetMember([FromRoute] string slug, [FromRoute] string pk)
+    public async Task<IResult> GetMember([FromRoute] string slug, [RouteGuid("Invalid member id")] Guid pk)
     {
-        if (!Guid.TryParse(pk, out var id))
-        {
-            return Er(400, "Invalid member id");
-        }
-        return Results.Ok((await memberInviteService.GetMemberAsync(slug, id, HttpContext.Me().Id, HttpContext.RequestAborted)).ToJson());
+        return Results.Ok((await memberInviteService.GetMemberAsync(slug, pk, HttpContext.Me().Id, HttpContext.RequestAborted)).ToResponse());
     }
 
     /// <summary>API: đổi vai trò thành viên workspace.</summary>
     [HttpPatch("api/workspaces/{slug}/members/{pk}/")]
     [MemberErrors("Failed to update member")]
-    public async Task<IResult> UpdateMember([FromRoute] string slug, [FromRoute] string pk)
+    public async Task<IResult> UpdateMember([FromRoute] string slug, [RouteGuid("Invalid member id")] Guid pk, [JsonBody(IgnoreCase = true, NumbersFromStrings = true)] UpdateMemberRoleRequest? b)
     {
-        if (!Guid.TryParse(pk, out var id))
-        {
-            return Er(400, "Invalid member id");
-        }
-        var b = await Body<RoleBody>(HttpContext);
         if (b?.Role is null)
         {
             return Invalid("role required");
         }
-        return Results.Ok((await memberInviteService.UpdateMemberRoleAsync(slug, id, HttpContext.Me().Id, b.Role.Value, HttpContext.RequestAborted)).ToJson());
+        return Results.Ok((await memberInviteService.UpdateMemberRoleAsync(slug, pk, HttpContext.Me().Id, b.Role.Value, HttpContext.RequestAborted)).ToResponse());
     }
 
     /// <summary>API: gỡ thành viên khỏi workspace.</summary>
     [HttpDelete("api/workspaces/{slug}/members/{pk}/")]
     [MemberErrors("Failed to remove member")]
-    public async Task<IResult> DeleteMember([FromRoute] string slug, [FromRoute] string pk)
+    public async Task<IResult> DeleteMember([FromRoute] string slug, [RouteGuid("Invalid member id")] Guid pk)
     {
-        if (!Guid.TryParse(pk, out var id))
-        {
-            return Er(400, "Invalid member id");
-        }
-        await memberInviteService.DeleteMemberAsync(slug, id, HttpContext.Me().Id, HttpContext.RequestAborted);
+        await memberInviteService.DeleteMemberAsync(slug, pk, HttpContext.Me().Id, HttpContext.RequestAborted);
         return Results.NoContent();
     }
 
     /// <summary>API: tham gia workspace bằng token.</summary>
     [HttpPost("api/workspaces/join/")]
     [JoinErrors("Failed to join workspace")]
-    public async Task<IResult> JoinWorkspaces()
+    public async Task<IResult> JoinWorkspaces([JsonBody(IgnoreCase = true, NumbersFromStrings = true)] JoinWorkspaceRequest? b)
     {
-        var b = await Body<JoinBody>(HttpContext);
         if (b is null || string.IsNullOrEmpty(b.Token))
         {
             return Invalid("token required");
         }
-        return Results.Ok((await memberInviteService.JoinByTokenAsync(b.Token, HttpContext.Me().Id, HttpContext.RequestAborted)).ToJson());
+        return Results.Ok((await memberInviteService.JoinByTokenAsync(b.Token, HttpContext.Me().Id, HttpContext.RequestAborted)).ToResponse());
     }
 }

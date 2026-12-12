@@ -5,7 +5,7 @@ using Devlane.Domain.Webhooks;
 
 namespace Devlane.Infrastructure.Persistence.WorkspaceExtras;
 
-/// <summary>Port of store.WebhookStore (CRUD + logs; delivery is handled elsewhere).</summary>
+/// <summary>Dữ liệu webhook và nhật ký gửi.</summary>
 public sealed class WebhookStore(IDbConnectionFactory db) : IWebhookStore
 {
     private const string Cols = @"id, url, secret_key, is_active, project, issue, module, cycle, issue_comment, is_internal, version,

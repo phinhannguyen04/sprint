@@ -3,7 +3,7 @@ using Devlane.Domain.Workspaces;
 
 namespace Devlane.Application.Issues;
 
-/// <summary>Port of service.SearchService.</summary>
+/// <summary>Tìm kiếm trong workspace.</summary>
 public sealed class SearchService(ISearchStore search, IWorkspaceStore workspaces)
 {
     private const int PerGroupLimit = 25;

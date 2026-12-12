@@ -6,7 +6,7 @@ using Devlane.Domain.Users;
 
 namespace Devlane.Infrastructure.Persistence.WorkspaceExtras;
 
-/// <summary>Port of store.ApiTokenStore. Only the sha256-hex hash is stored; the plain token is returned once.</summary>
+/// <summary>API token: chỉ lưu hash sha256 dạng hex, token gốc trả về đúng một lần.</summary>
 public sealed class ApiTokenStore(IDbConnectionFactory db) : IApiTokenStore
 {
     private const string Cols = "id, label, description, is_active, last_used, user_id, workspace_id, expired_at, created_at";

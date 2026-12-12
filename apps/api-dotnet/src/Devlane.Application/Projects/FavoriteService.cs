@@ -1,10 +1,11 @@
+using Devlane.Application.Common;
 using Devlane.Application.Workspaces;
 using Devlane.Domain.Projects;
 using Devlane.Domain.Workspaces;
 
 namespace Devlane.Application.Projects;
 
-/// <summary>Port of service.FavoriteService (cycle/module favorites + folders) plus project favorites.</summary>
+/// <summary>Mục yêu thích: cycle, module, thư mục và project.</summary>
 public sealed class FavoriteService(IFavoriteStore favs, ProjectService projects, WorkspaceService wss)
 {
     /// <summary>Lấy workspace của người dùng, chuyển lỗi sang lỗi mục yêu thích.</summary>
@@ -14,13 +15,13 @@ public sealed class FavoriteService(IFavoriteStore favs, ProjectService projects
         {
             return (await wss.GetWithRoleAsync(slug, userId, ct)).Workspace;
         }
-        catch (WorkspaceException e) when (e.Code == WsError.NotFound)
+        catch (ServiceException<WsError> e) when (e.Code == WsError.NotFound)
         {
-            throw new ProjectException(ProjectError.FavWorkspace);
+            throw new ServiceException<ProjectError>(ProjectError.FavWorkspace);
         }
-        catch (WorkspaceException)
+        catch (ServiceException<WsError>)
         {
-            throw new ProjectException(ProjectError.FavForbidden);
+            throw new ServiceException<ProjectError>(ProjectError.FavForbidden);
         }
     }
 
@@ -36,21 +37,21 @@ public sealed class FavoriteService(IFavoriteStore favs, ProjectService projects
     {
         if (entityType is not (FavoriteTypes.TypeCycle or FavoriteTypes.TypeModule))
         {
-            throw new ProjectException(ProjectError.FavBadEntity);
+            throw new ServiceException<ProjectError>(ProjectError.FavBadEntity);
         }
         name = name.Trim();
         if (name == "")
         {
-            throw new ProjectException(ProjectError.FavBadName);
+            throw new ServiceException<ProjectError>(ProjectError.FavBadName);
         }
         var w = await WorkspaceAsync(slug, userId, ct);
         try
         {
             await projects.GetWithRoleAsync(slug, projectId, userId, ct);
         }
-        catch (ProjectException e) when (e.Code is ProjectError.NotFound or ProjectError.Forbidden)
+        catch (ServiceException<ProjectError> e) when (e.Code is ProjectError.NotFound or ProjectError.Forbidden)
         {
-            throw new ProjectException(ProjectError.FavForbidden);
+            throw new ServiceException<ProjectError>(ProjectError.FavForbidden);
         }
         return await favs.AddEntityAsync(new UserFavorite
         {
@@ -71,7 +72,7 @@ public sealed class FavoriteService(IFavoriteStore favs, ProjectService projects
     {
         if (entityType is not (FavoriteTypes.TypeCycle or FavoriteTypes.TypeModule))
         {
-            throw new ProjectException(ProjectError.FavBadEntity);
+            throw new ServiceException<ProjectError>(ProjectError.FavBadEntity);
         }
         await WorkspaceAsync(slug, userId, ct);
         await favs.RemoveEntityAsync(userId, entityType, entityId, ct);
@@ -83,7 +84,7 @@ public sealed class FavoriteService(IFavoriteStore favs, ProjectService projects
         name = name.Trim();
         if (name == "")
         {
-            throw new ProjectException(ProjectError.FavBadName);
+            throw new ServiceException<ProjectError>(ProjectError.FavBadName);
         }
         var w = await WorkspaceAsync(slug, userId, ct);
         return await favs.CreateFolderAsync(new UserFavorite { Name = name, WorkspaceId = w.Id, UserId = userId, CreatedById = userId, UpdatedById = userId }, ct);
@@ -93,7 +94,7 @@ public sealed class FavoriteService(IFavoriteStore favs, ProjectService projects
     public async Task<UserFavorite> UpdateAsync(string slug, Guid userId, Guid id, string? name, bool parentSet, Guid? parentId, double? sortOrder, CancellationToken ct)
     {
         await WorkspaceAsync(slug, userId, ct);
-        _ = await favs.GetOwnedByIdAsync(userId, id, ct) ?? throw new ProjectException(ProjectError.FavNotFound);
+        _ = await favs.GetOwnedByIdAsync(userId, id, ct) ?? throw new ServiceException<ProjectError>(ProjectError.FavNotFound);
         var fields = new Dictionary<string, object?>();
         if (name is not null)
         {
@@ -105,12 +106,12 @@ public sealed class FavoriteService(IFavoriteStore favs, ProjectService projects
             {
                 if (pid == id)
                 {
-                    throw new ProjectException(ProjectError.FavBadParent);
+                    throw new ServiceException<ProjectError>(ProjectError.FavBadParent);
                 }
                 var parent = await favs.GetOwnedByIdAsync(userId, pid, ct);
                 if (parent is null || !parent.IsFolder)
                 {
-                    throw new ProjectException(ProjectError.FavBadParent);
+                    throw new ServiceException<ProjectError>(ProjectError.FavBadParent);
                 }
             }
             fields["parent_id"] = parentId?.ToString();
@@ -127,7 +128,7 @@ public sealed class FavoriteService(IFavoriteStore favs, ProjectService projects
     public async Task DeleteAsync(string slug, Guid userId, Guid id, CancellationToken ct)
     {
         await WorkspaceAsync(slug, userId, ct);
-        _ = await favs.GetOwnedByIdAsync(userId, id, ct) ?? throw new ProjectException(ProjectError.FavNotFound);
+        _ = await favs.GetOwnedByIdAsync(userId, id, ct) ?? throw new ServiceException<ProjectError>(ProjectError.FavNotFound);
         await favs.DeleteOwnedAsync(userId, id, ct);
     }
 }

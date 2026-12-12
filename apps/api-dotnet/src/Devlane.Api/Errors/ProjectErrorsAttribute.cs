@@ -1,4 +1,5 @@
 using Devlane.Api.Common;
+using Devlane.Application.Common;
 using Devlane.Application.Projects;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -19,7 +20,7 @@ public sealed class ProjectErrorsAttribute(string failure) : ApiErrorsAttribute
         {
             case BadBody b:
                 return InvalidBody(b);
-            case ProjectException e:
+            case ServiceException<ProjectError> e:
                 if (Declared(context, e.Code) is { } r)
                 {
                     return Error(r.Status, r.Message);

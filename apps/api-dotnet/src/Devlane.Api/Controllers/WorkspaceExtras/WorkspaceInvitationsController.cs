@@ -1,7 +1,11 @@
-using Devlane.Api.Errors;
 using System.Globalization;
 using System.Text.Json;
+using Devlane.Api.Binding;
 using Devlane.Api.Common;
+using Devlane.Api.Contracts.WorkspaceExtras;
+using Devlane.Api.Errors;
+using Devlane.Application.Users;
+using Devlane.Application.Webhooks;
 using Devlane.Application.WorkspaceExtras;
 using Devlane.Application.Workspaces;
 using Devlane.Domain.Users;
@@ -22,57 +26,44 @@ public sealed class WorkspaceInvitationsController(
     [HttpGet("api/workspaces/{slug}/invitations/")]
     [WorkspaceScopedErrors("Failed to list invitations")]
     public async Task<IResult> ListInvitations([FromRoute] string slug) =>
-        Results.Ok((await memberInviteService.ListInvitesAsync(slug, HttpContext.Me().Id, HttpContext.RequestAborted)).Select(i => i.ToJson()));
+        Results.Ok((await memberInviteService.ListInvitesAsync(slug, HttpContext.Me().Id, HttpContext.RequestAborted)).Select(i => i.ToResponse()));
 
     /// <summary>API: tạo lời mời vào workspace.</summary>
     [HttpPost("api/workspaces/{slug}/invitations/")]
     [InviteErrors("Failed to create invite")]
-    public async Task<IResult> CreateInvitation([FromRoute] string slug)
+    public async Task<IResult> CreateInvitation([FromRoute] string slug, [JsonBody(IgnoreCase = true, NumbersFromStrings = true)] CreateWorkspaceInvitationRequest? b)
     {
-        var b = await Body<InviteBody>(HttpContext);
         if (b is null || string.IsNullOrEmpty(b.Email))
         {
             return Invalid("email required");
         }
         var role = b.Role is null or 0 ? (short)10 : b.Role.Value;
-        return Results.Json((await memberInviteService.CreateInviteAsync(slug, HttpContext.Me().Id, b.Email, role, HttpContext.RequestAborted)).ToJson(), statusCode: 201);
+        return Results.Json((await memberInviteService.CreateInviteAsync(slug, HttpContext.Me().Id, b.Email, role, HttpContext.RequestAborted)).ToResponse(), statusCode: 201);
     }
 
     /// <summary>API: lấy một lời mời.</summary>
     [HttpGet("api/workspaces/{slug}/invitations/{pk}/")]
     [InviteErrors("Failed to get invite")]
-    public async Task<IResult> GetInvitation([FromRoute] string slug, [FromRoute] string pk)
+    public async Task<IResult> GetInvitation([FromRoute] string slug, [RouteGuid("Invalid invite id")] Guid pk)
     {
-        if (!Guid.TryParse(pk, out var id))
-        {
-            return Er(400, "Invalid invite id");
-        }
-        return Results.Ok((await memberInviteService.GetInviteAsync(slug, id, HttpContext.Me().Id, HttpContext.RequestAborted)).ToJson());
+        return Results.Ok((await memberInviteService.GetInviteAsync(slug, pk, HttpContext.Me().Id, HttpContext.RequestAborted)).ToResponse());
     }
 
     /// <summary>API: thu hồi lời mời.</summary>
     [HttpDelete("api/workspaces/{slug}/invitations/{pk}/")]
     [InviteErrors("Failed to delete invite")]
-    public async Task<IResult> DeleteInvitation([FromRoute] string slug, [FromRoute] string pk)
+    public async Task<IResult> DeleteInvitation([FromRoute] string slug, [RouteGuid("Invalid invite id")] Guid pk)
     {
-        if (!Guid.TryParse(pk, out var id))
-        {
-            return Er(400, "Invalid invite id");
-        }
-        await memberInviteService.DeleteInviteAsync(slug, id, HttpContext.Me().Id, HttpContext.RequestAborted);
+        await memberInviteService.DeleteInviteAsync(slug, pk, HttpContext.Me().Id, HttpContext.RequestAborted);
         return Results.NoContent();
     }
 
     /// <summary>API: chấp nhận lời mời.</summary>
     [HttpPost("api/workspaces/{slug}/invitations/{pk}/join/")]
     [JoinErrors("Failed to join workspace")]
-    public async Task<IResult> AcceptInvitation([FromRoute] string slug, [FromRoute] string pk)
+    public async Task<IResult> AcceptInvitation([FromRoute] string slug, [RouteGuid("Invalid invite id")] Guid pk)
     {
-        if (!Guid.TryParse(pk, out var id))
-        {
-            return Er(400, "Invalid invite id");
-        }
-        return Results.Ok((await memberInviteService.JoinByInviteIdAsync(slug, id, HttpContext.Me().Id, HttpContext.RequestAborted)).ToJson());
+        return Results.Ok((await memberInviteService.JoinByInviteIdAsync(slug, pk, HttpContext.Me().Id, HttpContext.RequestAborted)).ToResponse());
     }
 
     /// <summary>API: liệt kê lời mời của người dùng hiện tại.</summary>
@@ -81,6 +72,6 @@ public sealed class WorkspaceInvitationsController(
     public async Task<IResult> ListMyInvitations()
     {
         var list = await memberInviteService.ListUserInvitationsAsync(HttpContext.Me().Id, HttpContext.RequestAborted);
-        return list is null ? Results.Text("null", "application/json") : Results.Ok(list.Select(i => i.ToJson()));
+        return list is null ? Results.Text("null", "application/json") : Results.Ok(list.Select(i => i.ToResponse()));
     }
 }

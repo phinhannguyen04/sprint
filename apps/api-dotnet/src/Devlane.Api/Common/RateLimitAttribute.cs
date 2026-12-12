@@ -5,8 +5,8 @@ using Microsoft.AspNetCore.Mvc.Filters;
 namespace Devlane.Api.Common;
 
 /// <summary>
-/// Port of Go middleware.RateLimit: caps requests per client IP to <paramref name="limit"/> per fixed window, backed by Redis.
-/// Fails open when Redis is disabled or errors. 429 body: {"error":"Too many requests, please try again later"}.
+/// Giới hạn số request của mỗi IP là <paramref name="limit"/> trong một cửa sổ cố định, đếm bằng Redis.
+/// Redis tắt hoặc lỗi thì cho qua. Vượt giới hạn trả 429 {"error":"Too many requests, please try again later"}.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class RateLimitAttribute(string prefix, int limit, int windowMinutes) : ActionFilterAttribute
@@ -33,7 +33,7 @@ public sealed class RateLimitAttribute(string prefix, int limit, int windowMinut
             return true;
         }
 
-        // Go disables trusted proxies, so the key is the real remote address (never X-Forwarded-For).
+        // Không tin proxy nào nên khoá là địa chỉ kết nối thật (không đọc X-Forwarded-For).
         var ip = http.Connection.RemoteIpAddress?.ToString() ?? "";
         try
         {

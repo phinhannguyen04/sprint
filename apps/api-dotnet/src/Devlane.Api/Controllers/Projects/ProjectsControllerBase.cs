@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Devlane.Api.Common;
+using Devlane.Api.Contracts.Projects;
 using Devlane.Application.Projects;
 using Devlane.Domain.Projects;
 using Devlane.Domain.Users;
@@ -9,74 +10,65 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Devlane.Api.Controllers.Projects;
 
-public abstract class ProjectsControllerBase : ControllerBase
+public abstract class ProjectsControllerBase : ApiControllerBase
 {
-    /// <summary>Trả về lỗi JSON với mã trạng thái.</summary>
-    protected static IResult Err(int status, string msg) => ApiResults.Err(status, msg);
-    /// <summary>Trả về phản hồi 200 với dữ liệu.</summary>
-    protected static IResult Ok(Dictionary<string, object?> d) => Results.Ok(d);
     /// <summary>Chuyển danh sách sang JSON và trả về 200.</summary>
-    protected static IResult List<T>(IEnumerable<T> xs, Func<T, Dictionary<string, object?>> f) => Results.Ok(xs.Select(f).ToList());
+    protected static IResult List<T>(IEnumerable<T> xs, Func<T, object> f) => Results.Ok(xs.Select(f).ToList());
     /// <summary>Trả về lỗi 400.</summary>
     protected static IResult Invalid(string what) => Err(400, what);
-    /// <summary>Reads the shared create/update project fields (Go applied identical emoji/icon_prop rules to both).</summary>
-    protected static ProjectPatch ReadPatch(Body b, bool update)
+    /// <summary>Chuyển body tạo/sửa project thành patch; emoji và icon_prop dùng chung một quy tắc.</summary>
+    protected static ProjectPatch ReadPatch(CreateProjectRequest b)
     {
         var p = new ProjectPatch
         {
-            Description = b.Str("description"),
-            Timezone = b.Str("timezone"),
-            CoverImage = b.Str("cover_image"),
-            Emoji = b.Str("emoji"),
-            GuestViewAllFeatures = b.Bool("guest_view_all_features"),
-            Network = b.Short("network"),
-            ModuleView = b.Bool("module_view"),
-            CycleView = b.Bool("cycle_view"),
-            IssueViewsView = b.Bool("issue_views_view"),
-            PageView = b.Bool("page_view"),
-            IntakeView = b.Bool("intake_view"),
-            IsTimeTrackingEnabled = b.Bool("is_time_tracking_enabled"),
+            Description = b.Description,
+            Timezone = b.Timezone,
+            CoverImage = b.CoverImage,
+            Emoji = b.Emoji,
+            GuestViewAllFeatures = b.GuestViewAllFeatures,
+            Network = b.Network,
+            ModuleView = b.ModuleView,
+            CycleView = b.CycleView,
+            IssueViewsView = b.IssueViewsView,
+            PageView = b.PageView,
+            IntakeView = b.IntakeView,
+            IsTimeTrackingEnabled = b.IsTimeTrackingEnabled,
         };
-        if (update)
+        if (b is UpdateProjectRequest update)
         {
-            p.ArchiveIn = b.Int("archive_in");
-            p.CloseIn = b.Int("close_in");
-            var name = b.Str("name");
-            if (!string.IsNullOrEmpty(name))
+            p.ArchiveIn = update.ArchiveIn;
+            p.CloseIn = update.CloseIn;
+            if (!string.IsNullOrEmpty(update.Name))
             {
-                p.Name = name;
+                p.Name = update.Name;
             }
-            var ident = b.Str("identifier");
-            if (!string.IsNullOrEmpty(ident))
+            if (!string.IsNullOrEmpty(update.Identifier))
             {
-                p.Identifier = ident;
+                p.Identifier = update.Identifier;
             }
         }
-        var icon = b.Obj("icon_prop");
         if (!string.IsNullOrEmpty(p.Emoji))
         {
             p.IconProp = new JsonObject();
         }
-        else if (icon is { Count: > 0 })
+        else if (b.IconProp is { Count: > 0 })
         {
-            p.IconProp = icon;
+            p.IconProp = b.IconProp;
         }
-        var lead = b.Str("project_lead_id");
-        if (lead is not null)
+        if (b.ProjectLeadId is not null)
         {
             p.LeadSet = true;
-            if (lead != "")
+            if (b.ProjectLeadId != "")
             {
-                p.Lead = Guid.TryParse(lead, out var g) ? g : throw new BadBody("Invalid project_lead_id", "must be a valid UUID");
+                p.Lead = Guid.TryParse(b.ProjectLeadId, out var g) ? g : throw new BadBody("Invalid project_lead_id", "must be a valid UUID");
             }
         }
-        var asg = b.Str("default_assignee_id");
-        if (asg is not null)
+        if (b.DefaultAssigneeId is not null)
         {
             p.AssigneeSet = true;
-            if (asg != "")
+            if (b.DefaultAssigneeId != "")
             {
-                p.Assignee = Guid.TryParse(asg, out var g) ? g : throw new BadBody("Invalid default_assignee_id", "must be a valid UUID");
+                p.Assignee = Guid.TryParse(b.DefaultAssigneeId, out var g) ? g : throw new BadBody("Invalid default_assignee_id", "must be a valid UUID");
             }
         }
         return p;
@@ -95,19 +87,5 @@ public abstract class ProjectsControllerBase : ControllerBase
         }
         await s.SetArchivedAsync(slug, pid, c.Me().Id, archived, c.RequestAborted);
         return Results.NoContent();
-    }
-    /// <summary>Đọc mảng states từ body để sắp xếp.</summary>
-    protected static List<(string Id, double Seq)> ReadStatesArray(Body b)
-    {
-        var list = new List<(string, double)>();
-        if (b.Root.TryGetProperty("states", out var arr) && arr.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var it in arr.EnumerateArray())
-            {
-                list.Add((it.ValueKind == JsonValueKind.Object && it.TryGetProperty("id", out var i) && i.ValueKind == JsonValueKind.String ? i.GetString()! : "",
-                          it.ValueKind == JsonValueKind.Object && it.TryGetProperty("sequence", out var q) && q.ValueKind == JsonValueKind.Number ? q.GetDouble() : 0));
-            }
-        }
-        return list;
     }
 }

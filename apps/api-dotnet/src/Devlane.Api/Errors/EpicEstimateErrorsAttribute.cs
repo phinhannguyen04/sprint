@@ -1,4 +1,5 @@
 using Devlane.Api.Common;
+using Devlane.Application.Common;
 using Devlane.Application.EpicsEstimates;
 using Devlane.Application.Projects;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -17,7 +18,7 @@ public sealed class EpicEstimateErrorsAttribute(string failure) : ApiErrorsAttri
                 return InvalidBody(b);
             case EeException e:
                 return Error(e.Status, e.Message);
-            case ProjectException:
+            case ServiceException<ProjectError>:
                 return Error(404, "Not found");
             default:
                 Log(context, "EpicsEstimates", failure);

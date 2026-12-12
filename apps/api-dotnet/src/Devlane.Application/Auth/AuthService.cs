@@ -5,7 +5,7 @@ using Devlane.Domain.Users;
 
 namespace Devlane.Application.Auth;
 
-/// <summary>Port of auth.Service (sign-in / sign-out / session lookup). Hashing goes through <see cref="IPasswordHasher"/>.</summary>
+/// <summary>Đăng nhập, đăng xuất và tra phiên. Băm mật khẩu qua <see cref="IPasswordHasher"/>.</summary>
 public sealed class AuthService(IUserStore users, ISessionStore sessions, IPasswordHasher hasher)
 {
     private readonly string _dummyHash = hasher.Hash("timing-safe-dummy");

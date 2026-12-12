@@ -5,7 +5,7 @@ using Oracle.ManagedDataAccess.Client;
 
 namespace Devlane.Infrastructure.Persistence.Issues;
 
-/// <summary>Port of store.UserRecentVisitStore.</summary>
+/// <summary>Truy cập dữ liệu mục vừa xem.</summary>
 public sealed class UserRecentVisitStore(IDbConnectionFactory db) : IUserRecentVisitStore
 {
     private const string Cols = @"id, workspace_id, project_id, user_id, entity_identifier, entity_name, last_visited_at, created_at, updated_at, created_by_id, updated_by_id";

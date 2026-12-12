@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Devlane.Application.Caching;
 
-/// <summary>Key prefixes and TTLs (port of Go internal/redis/cache.go).</summary>
+/// <summary>Tiền tố khoá và thời gian sống trong Redis.</summary>
 public static class RedisKeys
 {
     public const string PrefixMagicLink = "magic_";

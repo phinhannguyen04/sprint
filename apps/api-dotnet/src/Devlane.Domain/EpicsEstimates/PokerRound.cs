@@ -1,5 +1,3 @@
-using Devlane.Domain.Common;
-
 namespace Devlane.Domain.EpicsEstimates;
 
 // ===================== Planning poker =====================
@@ -17,28 +15,4 @@ public sealed class PokerRound
     public DateTime? FinalizedAt { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
-
-    /// <summary>Chuyển vòng poker thành object JSON để trả về client.</summary>
-    public Dictionary<string, object?> ToJson()
-    {
-        var d = new Dictionary<string, object?>
-        {
-            ["id"] = Id,
-            ["workspace_id"] = WorkspaceId,
-            ["project_id"] = ProjectId,
-            ["issue_id"] = IssueId,
-            ["status"] = Status,
-            ["started_by_id"] = StartedById,
-        };
-        if (FinalValue is not null)
-        {
-            d["final_value"] = FinalValue;
-        }
-        EpicJson.Put(d, "final_estimate_point_id", FinalEstimatePointId);
-        EpicJson.Put(d, "revealed_at", RevealedAt);
-        EpicJson.Put(d, "finalized_at", FinalizedAt);
-        d["created_at"] = EpicJson.U(CreatedAt);
-        d["updated_at"] = EpicJson.U(UpdatedAt);
-        return d;
-    }
 }

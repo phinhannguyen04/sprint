@@ -1,7 +1,10 @@
-using Devlane.Api.Errors;
 using System.Globalization;
+using Devlane.Api.Binding;
 using Devlane.Api.Common;
+using Devlane.Api.Contracts.Issues;
+using Devlane.Api.Errors;
 using Devlane.Application.Issues;
+using Devlane.Application.Users;
 using Devlane.Domain.Issues;
 using Devlane.Domain.Users;
 using Microsoft.AspNetCore.Authorization;
@@ -34,7 +37,7 @@ public sealed class SearchController(
             pid = g;
         }
         var res = await searchService.SearchAsync(slug, Request.Query["query"].ToString(), pid, HttpContext.Me().Id, HttpContext.RequestAborted);
-        return Results.Ok(new { results = res.ToJson() });
+        return Results.Ok(new { results = res });
     }
 
     /// <summary>API: liệt kê mục truy cập gần đây.</summary>
@@ -56,21 +59,17 @@ public sealed class SearchController(
     [IssueErrors("Failed to record visit", NotFound = "Not found")]
     [ErrorResponse(IssueError.WorkspaceDenied, 404, "Not found")]
     [ErrorResponse(IssueError.PageNotFound, 404, "Not found")]
-    public async Task<IResult> RecordVisit([FromRoute] string slug)
+    public async Task<IResult> RecordVisit([FromRoute] string slug, [JsonBody] RecordVisitRequest? b)
     {
-        var b = await Body.ReadAsync(HttpContext);
         if (b is null)
         {
             return Detail("Invalid request", "invalid JSON");
         }
-        var name = b.Str("entity_name");
-        var eid = b.Uuid("entity_identifier");
-        var pid = b.Uuid("project_id");
-        if (string.IsNullOrEmpty(name))
+        if (string.IsNullOrEmpty(b.EntityName))
         {
-            return Detail("Invalid request", IssueBodyX.RequiredDetail("EntityName"));
+            return Detail("Invalid request", IssueRequestRules.RequiredDetail("entity_name"));
         }
-        await recentVisitService.RecordVisitAsync(slug, HttpContext.Me().Id, name, eid, pid, HttpContext.RequestAborted);
+        await recentVisitService.RecordVisitAsync(slug, HttpContext.Me().Id, b.EntityName, b.EntityIdentifier, b.ProjectId, HttpContext.RequestAborted);
         return Results.NoContent();
     }
 }

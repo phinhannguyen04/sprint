@@ -2,7 +2,7 @@ using Devlane.Domain.Issues;
 
 namespace Devlane.Application.Issues;
 
-/// <summary>Port of service.CommentService.</summary>
+/// <summary>Bình luận và reaction của bình luận.</summary>
 public sealed class CommentService(
     ICommentStore comments, ICommentReactionStore reactions, IssueService issueSvc, IIssueStore issues, IIssueSubscriberStore subs,
     IEnumerable<IIssueEvents> events, ILogger<CommentService> log)

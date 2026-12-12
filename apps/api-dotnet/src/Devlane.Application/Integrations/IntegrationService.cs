@@ -7,13 +7,12 @@ using Devlane.Application.Instance;
 using Devlane.Application.Integrations.GitHub;
 using Devlane.Application.Projects;
 using Devlane.Application.Workspaces;
-using Devlane.Domain.Common;
 using Devlane.Domain.Integrations;
 using Devlane.Domain.Workspaces;
 
 namespace Devlane.Application.Integrations;
 
-/// <summary>Port of service.IntegrationService + GithubSyncService (generic integrations, Slack channel links, GitHub repo sync + PR links).</summary>
+/// <summary>Tích hợp chung, liên kết kênh Slack, đồng bộ repository GitHub và liên kết pull request.</summary>
 public sealed partial class IntegrationService(ISlackClient slack, IGitHubClientFactory gitHubClients,
     IIntegrationStore integrations, IGithubStore github, ISlackLinkStore slackLinks, IIssueTouchStore issues, WorkspaceService wss, IProjectStore projects,
     IStateStore states, IInstanceSettings settings, ILogger<IntegrationService> log)
@@ -30,9 +29,9 @@ public sealed partial class IntegrationService(ISlackClient slack, IGitHubClient
         {
             return await wss.GetWithRoleAsync(slug, userId, ct);
         }
-        catch (WorkspaceException)
+        catch (ServiceException<WsError>)
         {
-            throw new IntegrationException(IntError.Workspace, "workspace not found or forbidden");
+            throw new ServiceException<IntError>(IntError.Workspace, "workspace not found or forbidden");
         }
     }
 
@@ -42,7 +41,7 @@ public sealed partial class IntegrationService(ISlackClient slack, IGitHubClient
         var (w, role) = await MemberAsync(slug, userId, ct);
         if (role < Roles.Admin)
         {
-            throw new IntegrationException(IntError.Workspace, "workspace forbidden");
+            throw new ServiceException<IntError>(IntError.Workspace, "workspace forbidden");
         }
         return w;
     }
@@ -52,7 +51,7 @@ public sealed partial class IntegrationService(ISlackClient slack, IGitHubClient
     {
         if (!await projects.IsInWorkspaceAsync(projectId, workspaceId, ct))
         {
-            throw new IntegrationException(IntError.Project, "project not found");
+            throw new ServiceException<IntError>(IntError.Project, "project not found");
         }
     }
 
@@ -148,7 +147,7 @@ public sealed partial class IntegrationService(ISlackClient slack, IGitHubClient
     private async Task<WorkspaceIntegrationRow> GetByProviderAsync(string slug, string provider, Guid userId, CancellationToken ct)
     {
         var (w, _) = await MemberAsync(slug, userId, ct);
-        return await integrations.GetWiByWorkspaceAndProviderAsync(w.Id, provider, ct) ?? throw new IntegrationException(IntError.NotFound, "integration not found");
+        return await integrations.GetWiByWorkspaceAndProviderAsync(w.Id, provider, ct) ?? throw new ServiceException<IntError>(IntError.NotFound, "integration not found");
     }
 
     /// <summary>Gỡ một tích hợp khỏi workspace (chỉ quản trị).</summary>
@@ -158,7 +157,7 @@ public sealed partial class IntegrationService(ISlackClient slack, IGitHubClient
         var (_, role) = await MemberAsync(slug, userId, ct);
         if (role < Roles.Admin)
         {
-            throw new IntegrationException(IntError.Workspace, "workspace forbidden");
+            throw new ServiceException<IntError>(IntError.Workspace, "workspace forbidden");
         }
         if (provider == "github" && wi.InstallationId is { } inst && await GitHubClientAsync(ct) is { } client)
         {
@@ -172,7 +171,7 @@ public sealed partial class IntegrationService(ISlackClient slack, IGitHubClient
     public async Task<WorkspaceIntegrationRow> InstallSlackAsync(string slug, Guid userId, string accessToken, CancellationToken ct)
     {
         var w = await AdminAsync(slug, userId, ct);
-        var slk = await integrations.GetByProviderAsync("slack", ct) ?? throw new IntegrationException(IntError.NotFound, "integration not found");
+        var slk = await integrations.GetByProviderAsync("slack", ct) ?? throw new ServiceException<IntError>(IntError.NotFound, "integration not found");
 
         JsonObject auth;
         try
@@ -181,11 +180,11 @@ public sealed partial class IntegrationService(ISlackClient slack, IGitHubClient
         }
         catch (Exception e) when (e is HttpRequestException or JsonException or TaskCanceledException)
         {
-            throw new IntegrationException(IntError.Upstream, "failed to verify slack token: " + e.Message);
+            throw new ServiceException<IntError>(IntError.Upstream, "failed to verify slack token: " + e.Message);
         }
         if (auth["ok"]?.GetValue<bool>() != true)
         {
-            throw new IntegrationException(IntError.Upstream, "slack token verification failed: " + (auth["error"]?.GetValue<string>() ?? ""));
+            throw new ServiceException<IntError>(IntError.Upstream, "slack token verification failed: " + (auth["error"]?.GetValue<string>() ?? ""));
         }
         var team = auth["team"]?.GetValue<string>() ?? "";
         var teamId = auth["team_id"]?.GetValue<string>() ?? "";
@@ -211,10 +210,10 @@ public sealed partial class IntegrationService(ISlackClient slack, IGitHubClient
             catch (DuplicateKeyException)
             {
                 // A soft-deleted row blocks the unique constraint: revive it and fall through to the update.
-                wi = await integrations.ReviveWiAsync(w.Id, slk.Id, ct) ?? throw new IntegrationException(IntError.Upstream, "failed to save slack integration");
+                wi = await integrations.ReviveWiAsync(w.Id, slk.Id, ct) ?? throw new ServiceException<IntError>(IntError.Upstream, "failed to save slack integration");
             }
         }
-        var cfg = IntegrationJson.Obj(wi.Config) ?? new JsonObject();
+        var cfg = ResponseValues.Object(wi.Config) ?? new JsonObject();
         cfg["bot_token"] = enc;
         cfg["team_id"] = teamId;
         wi.Config = cfg.ToJsonString();
@@ -229,16 +228,16 @@ public sealed partial class IntegrationService(ISlackClient slack, IGitHubClient
     public async Task<List<SlackChannel>> SlackListChannelsAsync(string slug, Guid userId, CancellationToken ct)
     {
         var wi = await GetByProviderAsync(slug, "slack", userId, ct);
-        var token = IntegrationJson.Obj(wi.Config)?["bot_token"] is JsonValue v && v.TryGetValue<string>(out var raw) ? raw : "";
+        var token = ResponseValues.Object(wi.Config)?["bot_token"] is JsonValue v && v.TryGetValue<string>(out var raw) ? raw : "";
         if (token == "")
         {
-            throw new IntegrationException(IntError.Upstream, "slack bot token is missing or invalid");
+            throw new ServiceException<IntError>(IntError.Upstream, "slack bot token is missing or invalid");
         }
         token = DecryptOrEmpty(token);
         var o = await slack.ListChannelsAsync(token, ct);
         if (o["ok"]?.GetValue<bool>() != true)
         {
-            throw new IntegrationException(IntError.Upstream, "slack api error: " + (o["error"]?.GetValue<string>() ?? ""));
+            throw new ServiceException<IntError>(IntError.Upstream, "slack api error: " + (o["error"]?.GetValue<string>() ?? ""));
         }
         return (o["channels"] as JsonArray)?.Select(c => new SlackChannel(c?["id"]?.GetValue<string>() ?? "", c?["name"]?.GetValue<string>() ?? "")).ToList() ?? [];
     }
@@ -248,7 +247,7 @@ public sealed partial class IntegrationService(ISlackClient slack, IGitHubClient
     {
         var w = await AdminAsync(slug, userId, ct);
         await EnsureProjectAsync(projectId, w.Id, ct);
-        var wi = await integrations.GetWiByWorkspaceAndProviderAsync(w.Id, "slack", ct) ?? throw new IntegrationException(IntError.NotFound, "integration not found");
+        var wi = await integrations.GetWiByWorkspaceAndProviderAsync(w.Id, "slack", ct) ?? throw new ServiceException<IntError>(IntError.NotFound, "integration not found");
         await slackLinks.SoftDeleteAsync(projectId, ct); // one active channel per project
         return await slackLinks.CreateAsync(new SlackChannelLinkRow
         {
@@ -263,7 +262,7 @@ public sealed partial class IntegrationService(ISlackClient slack, IGitHubClient
         }, ct);
     }
 
-    /// <summary>Null when the project has no linked channel (Go: 200 with a JSON null body).</summary>
+    /// <summary>Null khi project chưa liên kết kênh nào (client nhận JSON null).</summary>
     public async Task<SlackChannelLinkRow?> SlackGetChannelAsync(string slug, Guid projectId, Guid userId, CancellationToken ct)
     {
         var (w, _) = await MemberAsync(slug, userId, ct);
@@ -276,7 +275,7 @@ public sealed partial class IntegrationService(ISlackClient slack, IGitHubClient
     {
         var w = await AdminAsync(slug, userId, ct);
         await EnsureProjectAsync(projectId, w.Id, ct);
-        var link = await slackLinks.GetByProjectAsync(projectId, ct) ?? throw new IntegrationException(IntError.NotFound, "channel link not found");
+        var link = await slackLinks.GetByProjectAsync(projectId, ct) ?? throw new ServiceException<IntError>(IntError.NotFound, "channel link not found");
         await slackLinks.UpdateEventsAsync(link.Id, (events ?? new JsonObject()).ToJsonString(), userId, ct);
         return (await slackLinks.GetByProjectAsync(projectId, ct))!;
     }
@@ -295,11 +294,11 @@ public sealed partial class IntegrationService(ISlackClient slack, IGitHubClient
     {
         if (installationId <= 0)
         {
-            throw new IntegrationException(IntError.BadRequest, "installation id is required");
+            throw new ServiceException<IntError>(IntError.BadRequest, "installation id is required");
         }
         var w = await AdminAsync(slug, userId, ct);
-        var gh = await integrations.GetByProviderAsync("github", ct) ?? throw new IntegrationException(IntError.NotFound, "integration not found");
-        var client = await GitHubClientAsync(ct) ?? throw new IntegrationException(IntError.AppNotConfigured, "github app is not configured");
+        var gh = await integrations.GetByProviderAsync("github", ct) ?? throw new ServiceException<IntError>(IntError.NotFound, "integration not found");
+        var client = await GitHubClientAsync(ct) ?? throw new ServiceException<IntError>(IntError.AppNotConfigured, "github app is not configured");
         GhAccount account;
         try
         {
@@ -307,7 +306,7 @@ public sealed partial class IntegrationService(ISlackClient slack, IGitHubClient
         }
         catch (Exception e) when (e is InvalidOperationException or HttpRequestException or TaskCanceledException)
         {
-            throw new IntegrationException(IntError.InstallationFetch, "failed to fetch github installation: " + e.Message);
+            throw new ServiceException<IntError>(IntError.InstallationFetch, "failed to fetch github installation: " + e.Message);
         }
 
         void Hydrate(WorkspaceIntegrationRow r)
@@ -317,7 +316,7 @@ public sealed partial class IntegrationService(ISlackClient slack, IGitHubClient
             r.AccountAvatarUrl = account.AvatarUrl;
             r.SuspendedAt = null;
             r.UpdatedById = userId;
-            var m = IntegrationJson.Obj(r.Metadata) ?? new JsonObject();
+            var m = ResponseValues.Object(r.Metadata) ?? new JsonObject();
             m["account_id"] = account.Id;
             r.Metadata = m.ToJsonString();
         }
@@ -327,7 +326,7 @@ public sealed partial class IntegrationService(ISlackClient slack, IGitHubClient
             // Refuse to re-point an installation that belongs to another workspace (the rightful owner must uninstall first).
             if (byInst.WorkspaceId != w.Id)
             {
-                throw new IntegrationException(IntError.InstallationAlreadyLinked, "github installation is already linked to another workspace");
+                throw new ServiceException<IntError>(IntError.InstallationAlreadyLinked, "github installation is already linked to another workspace");
             }
             Hydrate(byInst);
             await integrations.UpdateWiAsync(byInst, ct);
@@ -380,16 +379,16 @@ public sealed partial class IntegrationService(ISlackClient slack, IGitHubClient
         var wi = await integrations.GetWiByWorkspaceAndProviderAsync(w.Id, "github", ct);
         if (wi?.InstallationId is not { } inst)
         {
-            throw new IntegrationException(IntError.NotFound, "integration not found");
+            throw new ServiceException<IntError>(IntError.NotFound, "integration not found");
         }
-        var client = await GitHubClientAsync(ct) ?? throw new IntegrationException(IntError.AppNotConfigured, "github app is not configured");
+        var client = await GitHubClientAsync(ct) ?? throw new ServiceException<IntError>(IntError.AppNotConfigured, "github app is not configured");
         try
         {
             return await client.ListInstallationRepositoriesAsync(inst, page, perPage, ct);
         }
         catch (Exception e) when (e is InvalidOperationException or HttpRequestException or TaskCanceledException)
         {
-            throw new IntegrationException(IntError.Upstream, e.Message);
+            throw new ServiceException<IntError>(IntError.Upstream, e.Message);
         }
     }
 
@@ -398,7 +397,7 @@ public sealed partial class IntegrationService(ISlackClient slack, IGitHubClient
     {
         var (w, _) = await MemberAsync(slug, userId, ct);
         await EnsureProjectAsync(projectId, w.Id, ct);
-        var sync = await github.GetSyncByProjectAsync(projectId, ct) ?? throw new IntegrationException(IntError.RepoSyncNotFound, "repository sync not found");
+        var sync = await github.GetSyncByProjectAsync(projectId, ct) ?? throw new ServiceException<IntError>(IntError.RepoSyncNotFound, "repository sync not found");
         return (sync, await github.GetRepoAsync(sync.RepositoryId, ct));
     }
 
@@ -408,14 +407,14 @@ public sealed partial class IntegrationService(ISlackClient slack, IGitHubClient
     {
         if (githubRepoId <= 0 || string.IsNullOrWhiteSpace(owner) || string.IsNullOrWhiteSpace(name))
         {
-            throw new IntegrationException(IntError.BadRequest, "github_repository_id, owner, name are required");
+            throw new ServiceException<IntError>(IntError.BadRequest, "github_repository_id, owner, name are required");
         }
         var w = await AdminAsync(slug, userId, ct);
         await EnsureProjectAsync(projectId, w.Id, ct);
-        var wi = await integrations.GetWiByWorkspaceAndProviderAsync(w.Id, "github", ct) ?? throw new IntegrationException(IntError.NotFound, "integration not found");
+        var wi = await integrations.GetWiByWorkspaceAndProviderAsync(w.Id, "github", ct) ?? throw new ServiceException<IntError>(IntError.NotFound, "integration not found");
         if (await github.GetSyncByProjectAsync(projectId, ct) is not null)
         {
-            throw new IntegrationException(IntError.RepoSyncExists, "project already linked to a github repository");
+            throw new ServiceException<IntError>(IntError.RepoSyncExists, "project already linked to a github repository");
         }
         var repo = new GithubRepositoryRow
         {
@@ -465,7 +464,7 @@ public sealed partial class IntegrationService(ISlackClient slack, IGitHubClient
                 var st = await states.GetByIdAsync(g, ct);
                 if (st is null || st.ProjectId != projectId)
                 {
-                    throw new IntegrationException(IntError.BadRequest, "invalid state");
+                    throw new ServiceException<IntError>(IntError.BadRequest, "invalid state");
                 }
             }
         }
@@ -510,7 +509,7 @@ public sealed partial class IntegrationService(ISlackClient slack, IGitHubClient
         await EnsureProjectAsync(projectId, w.Id, ct);
         if (!await issues.ExistsInProjectAsync(issueId, projectId, ct))
         {
-            throw new IntegrationException(IntError.Project, "project not found");
+            throw new ServiceException<IntError>(IntError.Project, "project not found");
         }
     }
 
@@ -528,21 +527,21 @@ public sealed partial class IntegrationService(ISlackClient slack, IGitHubClient
         var m = PrUrlRx().Match(prUrl.Trim());
         if (!m.Success || !int.TryParse(m.Groups[3].Value, out var number) || number <= 0)
         {
-            throw new IntegrationException(IntError.InvalidPrUrl, "invalid github pull request url");
+            throw new ServiceException<IntError>(IntError.InvalidPrUrl, "invalid github pull request url");
         }
         string owner = m.Groups[1].Value, repoName = m.Groups[2].Value;
-        var sync = await github.GetSyncByProjectAsync(projectId, ct) ?? throw new IntegrationException(IntError.RepoSyncNotFound, "repository sync not found");
-        var repo = await github.GetRepoAsync(sync.RepositoryId, ct) ?? throw new IntegrationException(IntError.RepoSyncNotFound, "repository sync not found");
+        var sync = await github.GetSyncByProjectAsync(projectId, ct) ?? throw new ServiceException<IntError>(IntError.RepoSyncNotFound, "repository sync not found");
+        var repo = await github.GetRepoAsync(sync.RepositoryId, ct) ?? throw new ServiceException<IntError>(IntError.RepoSyncNotFound, "repository sync not found");
         if (!string.Equals(repo.Owner, owner, StringComparison.OrdinalIgnoreCase) || !string.Equals(repo.Name, repoName, StringComparison.OrdinalIgnoreCase))
         {
-            throw new IntegrationException(IntError.PrRepoMismatch, "pull request belongs to a different repository than the one linked to this project");
+            throw new ServiceException<IntError>(IntError.PrRepoMismatch, "pull request belongs to a different repository than the one linked to this project");
         }
         var wi = await integrations.GetWiByIdAsync(sync.WorkspaceIntegrationId, ct);
         if (wi?.InstallationId is not { } inst)
         {
-            throw new IntegrationException(IntError.NotFound, "integration not found");
+            throw new ServiceException<IntError>(IntError.NotFound, "integration not found");
         }
-        var client = await GitHubClientAsync(ct) ?? throw new IntegrationException(IntError.AppNotConfigured, "github app is not configured");
+        var client = await GitHubClientAsync(ct) ?? throw new ServiceException<IntError>(IntError.AppNotConfigured, "github app is not configured");
         GhPullRequest pr;
         try
         {
@@ -550,7 +549,7 @@ public sealed partial class IntegrationService(ISlackClient slack, IGitHubClient
         }
         catch (Exception e) when (e is InvalidOperationException or HttpRequestException or TaskCanceledException)
         {
-            throw new IntegrationException(IntError.Upstream, e.Message);
+            throw new ServiceException<IntError>(IntError.Upstream, e.Message);
         }
         return await github.UpsertLinkAsync(new GithubIssueSyncRow
         {
@@ -582,7 +581,7 @@ public sealed partial class IntegrationService(ISlackClient slack, IGitHubClient
         var link = await github.GetLinkAsync(linkId, ct);
         if (link is null || link.IssueId != issueId || link.ProjectId != projectId)
         {
-            throw new IntegrationException(IntError.IssueLinkNotFound, "pull request link not found");
+            throw new ServiceException<IntError>(IntError.IssueLinkNotFound, "pull request link not found");
         }
         await github.DeleteLinkAsync(linkId, ct);
     }

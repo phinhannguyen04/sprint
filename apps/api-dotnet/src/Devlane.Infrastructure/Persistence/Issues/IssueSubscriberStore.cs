@@ -4,7 +4,7 @@ using Oracle.ManagedDataAccess.Client;
 
 namespace Devlane.Infrastructure.Persistence.Issues;
 
-/// <summary>Port of store.IssueSubscriberStore.</summary>
+/// <summary>Người theo dõi work item.</summary>
 public sealed class IssueSubscriberStore(IDbConnectionFactory db) : IIssueSubscriberStore
 {
     /// <summary>Idempotent: re-subscribing is a no-op.</summary>

@@ -2,7 +2,7 @@ namespace Devlane.Application.Issues;
 
 public enum IssueError
 {
-    /// <summary>Workspace/project access failed (Go ErrProjectForbidden / ErrProjectNotFound).</summary>
+    /// <summary>Không truy cập được workspace hoặc project.</summary>
     Denied,
     IssueNotFound,
     CommentNotFound,
@@ -17,6 +17,6 @@ public enum IssueError
     MoveSameProject,
     ReactionExists,
     StorageNotConfigured,
-    /// <summary>Workspace access failed (Go ErrWorkspaceNotFound / ErrWorkspaceForbidden).</summary>
+    /// <summary>Không truy cập được workspace.</summary>
     WorkspaceDenied,
 }

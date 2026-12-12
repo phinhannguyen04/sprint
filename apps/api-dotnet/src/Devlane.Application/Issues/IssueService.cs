@@ -1,14 +1,14 @@
+using Devlane.Application.Common;
 using Devlane.Application.Projects;
 using Devlane.Application.Workspaces;
-using Devlane.Domain.Common;
 using Devlane.Domain.Issues;
 using Devlane.Domain.Workspaces;
 
 namespace Devlane.Application.Issues;
 
 /// <summary>
-/// Port of service.IssueService. Other features can inject it: <see cref="GetAsync"/> (access-checked, hydrated),
-/// <see cref="ListAsync"/>, <see cref="RecordActivityAsync"/>, <see cref="CreateAsync"/>, <see cref="UpdateAsync"/>, <see cref="DeleteAsync"/>.
+/// Nghiệp vụ work item. Tính năng khác có thể dùng <see cref="GetAsync"/> (đã kiểm tra quyền, đủ dữ liệu), <see cref="ListAsync"/>,
+/// <see cref="RecordActivityAsync"/>, <see cref="CreateAsync"/>, <see cref="UpdateAsync"/>, <see cref="DeleteAsync"/>.
 /// </summary>
 public sealed class IssueService(
     IIssueStore issues, ProjectService projects, IWorkspaceStore workspaces, IStateStore states, ILabelStore labels,
@@ -25,13 +25,13 @@ public sealed class IssueService(
         {
             return await projects.GetWithRoleAsync(slug, projectId, userId, ct);
         }
-        catch (ProjectException)
+        catch (ServiceException<ProjectError>)
         {
             throw new IssueException(IssueError.Denied);
         }
     }
 
-    /// <summary>Workspace membership check; throws WorkspaceDenied (Go ErrWorkspaceForbidden).</summary>
+    /// <summary>Kiểm tra thành viên workspace; không phải thì ném WorkspaceDenied.</summary>
     public async Task<Workspace> EnsureWorkspaceAccessAsync(string slug, Guid userId, CancellationToken ct)
     {
         var w = await workspaces.GetBySlugAsync(slug, ct);
@@ -299,10 +299,10 @@ public sealed class IssueService(
         var prevName = issue.Name;
         var prevPriority = issue.Priority ?? "";
         var prevStateId = issue.StateId;
-        var prevState = IssueJson.GuidStr(issue.StateId);
-        var prevStart = IssueJson.DateStr(issue.StartDate);
-        var prevTarget = IssueJson.DateStr(issue.TargetDate);
-        var prevParent = IssueJson.GuidStr(issue.ParentId);
+        var prevState = GuidText(issue.StateId);
+        var prevStart = DateText(issue.StartDate);
+        var prevTarget = DateText(issue.TargetDate);
+        var prevParent = GuidText(issue.ParentId);
         var prevDescription = issue.DescriptionHtml ?? "";
 
         var changed = new Dictionary<string, object?> { ["updated_by_id"] = userId };
@@ -386,22 +386,22 @@ public sealed class IssueService(
         {
             await Field("priority", prevPriority, issue.Priority ?? "");
         }
-        if (b.StateId is not null && prevState != IssueJson.GuidStr(issue.StateId))
+        if (b.StateId is not null && prevState != GuidText(issue.StateId))
         {
-            await RecordActivityAsync(issue, userId, "state", prevState, IssueJson.GuidStr(issue.StateId), ct);
+            await RecordActivityAsync(issue, userId, "state", prevState, GuidText(issue.StateId), ct);
             await EmitAsync(e => e.IssueStateChangedAsync(issue, userId, prevStateId, issue.StateId, ct));
         }
-        if (b.StartDateSet && prevStart != IssueJson.DateStr(issue.StartDate))
+        if (b.StartDateSet && prevStart != DateText(issue.StartDate))
         {
-            await Field("start_date", prevStart, IssueJson.DateStr(issue.StartDate));
+            await Field("start_date", prevStart, DateText(issue.StartDate));
         }
-        if (b.TargetDateSet && prevTarget != IssueJson.DateStr(issue.TargetDate))
+        if (b.TargetDateSet && prevTarget != DateText(issue.TargetDate))
         {
-            await Field("target_date", prevTarget, IssueJson.DateStr(issue.TargetDate));
+            await Field("target_date", prevTarget, DateText(issue.TargetDate));
         }
-        if (b.ParentId is not null && prevParent != IssueJson.GuidStr(issue.ParentId))
+        if (b.ParentId is not null && prevParent != GuidText(issue.ParentId))
         {
-            await Field("parent", prevParent, IssueJson.GuidStr(issue.ParentId));
+            await Field("parent", prevParent, GuidText(issue.ParentId));
         }
 
         if (descChanged)
@@ -725,11 +725,11 @@ public sealed class IssueService(
     public static string ReverseRelationType(string t) => t switch { "blocking" => "blocked_by", "blocked_by" => "blocking", _ => t };
 
     /// <summary>Liệt kê quan hệ của issue, nhóm theo loại.</summary>
-    public async Task<Dictionary<string, List<Dictionary<string, object?>>>> ListRelationsAsync(string slug, Guid projectId, Guid issueId, Guid userId, CancellationToken ct)
+    public async Task<Dictionary<string, List<IssueResponse>>> ListRelationsAsync(string slug, Guid projectId, Guid issueId, Guid userId, CancellationToken ct)
     {
         await IssueForAccessAsync(slug, projectId, issueId, userId, ct);
         var rows = await issues.ListRelationsForIssueAsync(issueId, ct);
-        var result = new Dictionary<string, List<Dictionary<string, object?>>>
+        var result = new Dictionary<string, List<IssueResponse>>
         {
             ["blocking"] = [],
             ["blocked_by"] = [],
@@ -748,7 +748,7 @@ public sealed class IssueService(
             {
                 result[row.RelationType] = l = [];
             }
-            l.Add(rel.ToJson());
+            l.Add(rel.ToResponse());
         }
         return result;
     }
@@ -854,4 +854,10 @@ public sealed class IssueService(
         await issues.DeleteLinkAsync(linkId, ct);
         await RecordActivityAsync(issue, userId, "link_removed", LinkLabel(l), "", ct);
     }
+
+    /// <summary>Ngày ở dạng ghi vào lịch sử hoạt động, rỗng nếu không có.</summary>
+    private static string DateText(DateTime? d) => d is null ? "" : d.Value.ToString("yyyy-MM-dd");
+
+    /// <summary>Id ở dạng ghi vào lịch sử hoạt động, rỗng nếu không có.</summary>
+    private static string GuidText(Guid? g) => g is null || g == Guid.Empty ? "" : g.Value.ToString();
 }

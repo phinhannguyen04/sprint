@@ -22,20 +22,8 @@ using static Devlane.Api.Common.ApiResults;
 namespace Devlane.Api.Controllers.Instance;
 
 /// <summary>Instance settings/admins/setup, admin-provisioned users, auth config and the /users/me/* account endpoints.</summary>
-public abstract class InstanceControllerBase : ControllerBase
+public abstract class InstanceControllerBase : ApiControllerBase
 {
-    /// <summary>Đọc body JSON thành kiểu T, null nếu không hợp lệ.</summary>
-    protected static async Task<T?> Body<T>(HttpContext c) where T : class
-    {
-        try
-        {
-            return await c.Request.ReadFromJsonAsync<T>(c.RequestAborted);
-        }
-        catch (Exception e) when (e is JsonException or InvalidOperationException or BadHttpRequestException)
-        {
-            return null;
-        }
-    }
     /// <summary>Trả về lỗi 400 kèm chi tiết.</summary>
     protected static IResult BadReq(string detail = "") =>
         Results.Json(new Dictionary<string, object?> { ["error"] = "Invalid request", ["detail"] = detail }, statusCode: 400);
@@ -52,7 +40,7 @@ public abstract class InstanceControllerBase : ControllerBase
         MaxAge = maxAge,
         Secure = c.Request.IsHttps || string.Equals(c.Request.Headers["X-Forwarded-Proto"], "https", StringComparison.OrdinalIgnoreCase),
     };
-    /// <summary>Go userResponse (strings default to "").</summary>
+    /// <summary>Thông tin người dùng trả về cho client; chuỗi trống thay cho null.</summary>
     protected static object UserJson(User u) => new Dictionary<string, object?>
     {
         ["id"] = u.Id.ToString(),
@@ -74,7 +62,7 @@ public abstract class InstanceControllerBase : ControllerBase
     /// <summary>Kiểm tra chuỗi có vượt quá số ký tự cho phép hay không.</summary>
     protected static bool Over(string? s, int max) => s is not null && s.EnumerateRunes().Count() > max;
     /// <summary>Lấy giá trị chuỗi đầu tiên tìm được theo các tên cột.</summary>
-    protected static string? S(IDictionary<string, object?> r, params string[] names)
+    protected static string? FirstString(IDictionary<string, object?> r, params string[] names)
     {
         foreach (var n in names)
         {
@@ -88,12 +76,12 @@ public abstract class InstanceControllerBase : ControllerBase
     /// <summary>Tạo mô tả ngắn cho một hoạt động.</summary>
     protected static string ActivityDescription(IDictionary<string, object?> r, string? field)
     {
-        var comment = S(r, "comment", "comment_text");
+        var comment = FirstString(r, "comment", "comment_text");
         if (!string.IsNullOrWhiteSpace(comment))
         {
             return comment.Trim();
         }
-        var verb = S(r, "verb") ?? "";
+        var verb = FirstString(r, "verb") ?? "";
         if (verb == "created")
         {
             return "Created issue";
@@ -108,8 +96,8 @@ public abstract class InstanceControllerBase : ControllerBase
             return verb == "" ? verb : char.ToUpperInvariant(verb[0]) + verb[1..];
         }
         var f = field.Replace('_', ' ');
-        var oldV = S(r, "old_value");
-        var newV = S(r, "new_value");
+        var oldV = FirstString(r, "old_value");
+        var newV = FirstString(r, "new_value");
         if (oldV is not null && newV is not null)
         {
             return $"Updated {f} from {oldV} to {newV}";

@@ -1,12 +1,15 @@
-using Devlane.Api.Errors;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Devlane.Api.Binding;
 using Devlane.Api.Common;
+using Devlane.Api.Contracts.Integrations;
+using Devlane.Api.Errors;
 using Devlane.Application.Common;
 using Devlane.Application.Integrations;
 using Devlane.Application.Integrations.GitHub;
+using Devlane.Application.Users;
 using Devlane.Application.Webhooks;
 using Devlane.Domain.Integrations;
 using Devlane.Domain.Users;
@@ -26,13 +29,9 @@ public sealed class ImportExportController(
     /// <summary>API: liệt kê các lượt nhập dữ liệu.</summary>
     [HttpGet("api/workspaces/{slug}/projects/{projectId}/importers/")]
     [ImportErrors]
-    public async Task<IResult> ListImporters([FromRoute] string slug, [FromRoute] string projectId)
+    public async Task<IResult> ListImporters([FromRoute] string slug, [RouteGuid("Invalid project ID")] Guid projectId)
     {
-        if (!Guid.TryParse(projectId, out var pid))
-        {
-            return Err(400, "Invalid project ID");
-        }
-        return Results.Ok((await importerService.ListAsync(slug, pid, HttpContext.Me().Id, HttpContext.RequestAborted)).Select(i => i.ToJson()).ToList());
+        return Results.Ok((await importerService.ListAsync(slug, projectId, HttpContext.Me().Id, HttpContext.RequestAborted)).Select(i => i.ToResponse()).ToList());
     }
 
     /// <summary>API: lấy một lượt nhập dữ liệu.</summary>
@@ -40,19 +39,11 @@ public sealed class ImportExportController(
     [ImportErrors]
     public async Task<IResult> GetImporter(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string importerId
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid import ID")] Guid importerId
     )
     {
-        if (!Guid.TryParse(projectId, out var pid))
-        {
-            return Err(400, "Invalid project ID");
-        }
-        if (!Guid.TryParse(importerId, out var id))
-        {
-            return Err(400, "Invalid import ID");
-        }
-        return Results.Ok((await importerService.GetAsync(slug, pid, HttpContext.Me().Id, id, HttpContext.RequestAborted)).ToJson());
+        return Results.Ok((await importerService.GetAsync(slug, projectId, HttpContext.Me().Id, importerId, HttpContext.RequestAborted)).ToResponse());
     }
 
     /// <summary>API: nhập issue từ file CSV tải lên.</summary>
@@ -95,54 +86,45 @@ public sealed class ImportExportController(
         {
             return Err(400, "Could not read the uploaded file");
         }
-        return Results.Json((await importerService.CreateCsvAsync(slug, pid, HttpContext.Me().Id, file.FileName, text, HttpContext.RequestAborted)).ToJson(), statusCode: 201);
+        return Results.Json((await importerService.CreateCsvAsync(slug, pid, HttpContext.Me().Id, file.FileName, text, HttpContext.RequestAborted)).ToResponse(), statusCode: 201);
     }
 
     /// <summary>API: xuất issue của các project được chọn.</summary>
     [HttpPost("api/workspaces/{slug}/exports/")]
-    public async Task<IResult> CreateExport([FromRoute] string slug)
+    public async Task<IResult> CreateExport([FromRoute] string slug, [JsonBody(IgnoreCase = true)] CreateExportRequest? body)
     {
-        var b = await ReadObject(HttpContext);
-        if (b is null)
+        if (body is null)
         {
             return Bad("invalid JSON body");
         }
         var ids = new List<Guid>();
-        string? name = null;
-        try
+        if (body.ProjectIds.ValueKind == JsonValueKind.Array)
         {
-            if (b["name"] is { } nn)
+            foreach (var el in body.ProjectIds.EnumerateArray())
             {
-                name = nn.GetValue<string>();
-            }
-            if (b["project_ids"] is JsonArray arr)
-            {
-                foreach (var el in arr)
+                if (el.ValueKind is not (JsonValueKind.String or JsonValueKind.Null))
                 {
-                    var sv = el?.GetValue<string>() ?? "";
-                    if (!Guid.TryParse(sv, out var g))
-                    {
-                        return Err(400, "Invalid project ID: " + sv);
-                    }
-                    ids.Add(g);
+                    return Bad("project_ids must contain only strings");
                 }
-            }
-            else if (b["project_ids"] is not null)
-            {
-                return Bad("json: cannot unmarshal into Go struct field .project_ids of type []string");
+                var sv = el.ValueKind == JsonValueKind.String ? el.GetString()! : "";
+                if (!Guid.TryParse(sv, out var g))
+                {
+                    return Err(400, "Invalid project ID: " + sv);
+                }
+                ids.Add(g);
             }
         }
-        catch (Exception e) when (e is FormatException or InvalidOperationException)
+        else if (body.ProjectIds.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null))
         {
-            return Bad("json: cannot unmarshal into Go struct field");
+            return Bad("project_ids must be an array of strings");
         }
         try
         {
-            var (file, data) = await exportService.ExportIssuesAsync(slug, HttpContext.Me().Id, ids, name, HttpContext.RequestAborted);
+            var (file, data) = await exportService.ExportIssuesAsync(slug, HttpContext.Me().Id, ids, body.Name, HttpContext.RequestAborted);
             Response.Headers.ContentDisposition = $"attachment; filename=\"{file}\"";
             return Results.Bytes(data, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         }
-        catch (ExportException e)
+        catch (ServiceException<ExpError> e)
         {
             return e.Code switch
             {
@@ -164,9 +146,9 @@ public sealed class ImportExportController(
     {
         try
         {
-            return Results.Ok(new { exports = (await exportService.ListHistoryAsync(slug, HttpContext.Me().Id, HttpContext.RequestAborted)).Select(x => x.ToJson()).ToList() });
+            return Results.Ok(new { exports = (await exportService.ListHistoryAsync(slug, HttpContext.Me().Id, HttpContext.RequestAborted)).Select(x => x.ToResponse()).ToList() });
         }
-        catch (ExportException e)
+        catch (ServiceException<ExpError> e)
         {
             return e.Code == ExpError.Workspace ? Err(404, "Workspace not found") : Err(403, "Not a member of this workspace");
         }

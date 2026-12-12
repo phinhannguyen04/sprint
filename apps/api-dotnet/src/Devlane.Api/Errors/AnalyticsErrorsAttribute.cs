@@ -1,3 +1,4 @@
+using Devlane.Application.Common;
 using Devlane.Application.Projects;
 using Devlane.Application.Workspaces;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -12,10 +13,10 @@ public sealed class AnalyticsErrorsAttribute(string failure) : ApiErrorsAttribut
     {
         var result = context.Exception switch
         {
-            WorkspaceException { Code: WsError.Forbidden } => Error(403, "Forbidden"),
-            WorkspaceException { Code: WsError.NotFound } => Error(404, "Workspace not found"),
-            ProjectException { Code: ProjectError.Forbidden } => Error(403, "Forbidden"),
-            ProjectException { Code: ProjectError.NotFound } => Error(404, "Project not found"),
+            ServiceException<WsError> { Code: WsError.Forbidden } => Error(403, "Forbidden"),
+            ServiceException<WsError> { Code: WsError.NotFound } => Error(404, "Workspace not found"),
+            ServiceException<ProjectError> { Code: ProjectError.Forbidden } => Error(403, "Forbidden"),
+            ServiceException<ProjectError> { Code: ProjectError.NotFound } => Error(404, "Project not found"),
             _ => null,
         };
         if (result is null)

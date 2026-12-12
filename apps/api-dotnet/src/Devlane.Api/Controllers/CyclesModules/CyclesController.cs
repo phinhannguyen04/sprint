@@ -1,8 +1,11 @@
-using Devlane.Api.Errors;
 using System.Globalization;
 using System.Text.Json;
+using Devlane.Api.Binding;
 using Devlane.Api.Common;
+using Devlane.Api.Contracts.CyclesModules;
+using Devlane.Api.Errors;
 using Devlane.Application.CyclesModules;
+using Devlane.Application.Users;
 using Devlane.Domain.CyclesModules;
 using Devlane.Domain.Users;
 using Microsoft.AspNetCore.Authorization;
@@ -20,32 +23,25 @@ public sealed class CyclesController(
     /// <summary>API: liệt kê cycle của project.</summary>
     [HttpGet("api/workspaces/{slug}/projects/{projectId}/cycles/")]
     [CycleModuleErrors("Failed to list cycles")]
-    public async Task<IResult> ListCycles([FromRoute] string slug, [FromRoute] string projectId) =>
-        !Id(projectId, "project ID", out var pid, out var e) ? e!
-        : Results.Ok((await cycleService.ListAsync(slug, pid, HttpContext.Me().Id, HttpContext.RequestAborted)).Select(x => x.ToJson()).ToList());
+    public async Task<IResult> ListCycles([FromRoute] string slug, [RouteGuid("Invalid project ID")] Guid projectId) =>
+        Results.Ok((await cycleService.ListAsync(slug, projectId, HttpContext.Me().Id, HttpContext.RequestAborted)).Select(x => x.ToResponse()).ToList());
 
     /// <summary>API: lấy tiến độ của tất cả cycle.</summary>
     [HttpGet("api/workspaces/{slug}/projects/{projectId}/cycles-progress/")]
     [CycleModuleErrors("Failed to load cycle progress")]
-    public async Task<IResult> GetAllProgress([FromRoute] string slug, [FromRoute] string projectId) =>
-        !Id(projectId, "project ID", out var pid, out var e) ? e!
-        : Json(await cycleService.ProgressBulkAsync(slug, pid, HttpContext.Me().Id, HttpContext.RequestAborted));
+    public async Task<IResult> GetAllProgress([FromRoute] string slug, [RouteGuid("Invalid project ID")] Guid projectId) =>
+        Json(await cycleService.ProgressBulkAsync(slug, projectId, HttpContext.Me().Id, HttpContext.RequestAborted));
 
     /// <summary>API: tạo cycle mới.</summary>
     [HttpPost("api/workspaces/{slug}/projects/{projectId}/cycles/")]
     [CycleModuleErrors("Failed to create cycle", InvalidDates = "cycle start date must be on or before the end date")]
-    public async Task<IResult> CreateCycle([FromRoute] string slug, [FromRoute] string projectId)
+    public async Task<IResult> CreateCycle([FromRoute] string slug, [RouteGuid("Invalid project ID")] Guid projectId, [JsonBody] CreateCycleRequest? body)
     {
-        if (!Id(projectId, "project ID", out var pid, out var e))
-        {
-            return e!;
-        }
-        var b = await Required(HttpContext);
-        var name = ReqName(b);
-        var desc = b.Str("description");
-        var sd = ParseTime(b.Str("start_date"));
-        var ed = ParseTime(b.Str("end_date"));
-        return Results.Json((await cycleService.CreateAsync(slug, pid, HttpContext.Me().Id, name, desc, sd, ed, HttpContext.RequestAborted)).ToJson(), statusCode: 201);
+        var b = JsonBodyGuard.Require(body);
+        var name = ReqName(b.Name);
+        var sd = ParseTime(b.StartDate);
+        var ed = ParseTime(b.EndDate);
+        return Results.Json((await cycleService.CreateAsync(slug, projectId, HttpContext.Me().Id, name, b.Description, sd, ed, HttpContext.RequestAborted)).ToResponse(), statusCode: 201);
     }
 
     /// <summary>API: lấy một cycle.</summary>
@@ -53,37 +49,25 @@ public sealed class CyclesController(
     [CycleModuleErrors("Failed to get cycle")]
     public async Task<IResult> GetCycle(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string cycleId
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid cycle ID")] Guid cycleId
     ) =>
-        !Id(projectId, "project ID", out var pid, out var e) ? e!
-        : !Id(cycleId, "cycle ID", out var cid, out e) ? e!
-        : Results.Ok((await cycleService.GetAsync(slug, pid, cid, HttpContext.Me().Id, HttpContext.RequestAborted)).ToJson());
+        Results.Ok((await cycleService.GetAsync(slug, projectId, cycleId, HttpContext.Me().Id, HttpContext.RequestAborted)).ToResponse());
 
     /// <summary>API: cập nhật cycle.</summary>
     [HttpPatch("api/workspaces/{slug}/projects/{projectId}/cycles/{cycleId}/")]
     [CycleModuleErrors("Failed to update cycle", InvalidDates = "cycle start date must be on or before the end date")]
     public async Task<IResult> UpdateCycle(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string cycleId
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid cycle ID")] Guid cycleId,
+        [JsonBody(AllowEmpty = true)] UpdateCycleRequest? body
     )
     {
-        if (!Id(projectId, "project ID", out var pid, out var e))
-        {
-            return e!;
-        }
-        if (!Id(cycleId, "cycle ID", out var cid, out e))
-        {
-            return e!;
-        }
-        var b = await Optional(HttpContext);
-        var name = b.Str("name");
-        var desc = b.Str("description");
-        b.Str("status");
-        var sd = UpdatableDate(b, "start_date", false);
-        var ed = UpdatableDate(b, "end_date", false);
-        return Results.Ok((await cycleService.UpdateAsync(slug, pid, cid, HttpContext.Me().Id, name, desc, sd, ed, HttpContext.RequestAborted)).ToJson());
+        var b = JsonBodyGuard.Require(body);
+        var sd = UpdatableDate(b.StartDate, "start_date", false);
+        var ed = UpdatableDate(b.EndDate, "end_date", false);
+        return Results.Ok((await cycleService.UpdateAsync(slug, projectId, cycleId, HttpContext.Me().Id, b.Name, b.Description, sd, ed, HttpContext.RequestAborted)).ToResponse());
     }
 
     /// <summary>API: xoá cycle.</summary>
@@ -91,19 +75,11 @@ public sealed class CyclesController(
     [CycleModuleErrors("Failed to delete cycle")]
     public async Task<IResult> DeleteCycle(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string cycleId
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid cycle ID")] Guid cycleId
     )
     {
-        if (!Id(projectId, "project ID", out var pid, out var e))
-        {
-            return e!;
-        }
-        if (!Id(cycleId, "cycle ID", out var cid, out e))
-        {
-            return e!;
-        }
-        await cycleService.DeleteAsync(slug, pid, cid, HttpContext.Me().Id, HttpContext.RequestAborted);
+        await cycleService.DeleteAsync(slug, projectId, cycleId, HttpContext.Me().Id, HttpContext.RequestAborted);
         return Results.NoContent();
     }
 
@@ -112,32 +88,23 @@ public sealed class CyclesController(
     [CycleModuleErrors("Failed to list cycle issues")]
     public async Task<IResult> ListCycleIssues(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string cycleId
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid cycle ID")] Guid cycleId
     ) =>
-        !Id(projectId, "project ID", out var pid, out var e) ? e!
-        : !Id(cycleId, "cycle ID", out var cid, out e) ? e!
-        : Results.Ok(await cycleService.ListIssueIdsAsync(slug, pid, cid, HttpContext.Me().Id, HttpContext.RequestAborted));
+        Results.Ok(await cycleService.ListIssueIdsAsync(slug, projectId, cycleId, HttpContext.Me().Id, HttpContext.RequestAborted));
 
     /// <summary>API: thêm issue vào cycle.</summary>
     [HttpPost("api/workspaces/{slug}/projects/{projectId}/cycles/{cycleId}/issues/")]
     [CycleModuleErrors("Failed to link cycle issue")]
     public async Task<IResult> AddIssue(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string cycleId
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid cycle ID")] Guid cycleId,
+        [JsonBody] CycleModuleIssueRequest? body
     )
     {
-        if (!Id(projectId, "project ID", out var pid, out var e))
-        {
-            return e!;
-        }
-        if (!Id(cycleId, "cycle ID", out var cid, out e))
-        {
-            return e!;
-        }
-        var iid = IssueIdBody(await Required(HttpContext));
-        await cycleService.AddIssueAsync(slug, pid, cid, iid, HttpContext.Me().Id, HttpContext.RequestAborted);
+        var iid = IssueIdBody(JsonBodyGuard.Require(body).IssueId);
+        await cycleService.AddIssueAsync(slug, projectId, cycleId, iid, HttpContext.Me().Id, HttpContext.RequestAborted);
         return Results.NoContent();
     }
 
@@ -146,24 +113,12 @@ public sealed class CyclesController(
     [CycleModuleErrors("Failed to unlink cycle issue")]
     public async Task<IResult> RemoveIssue(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string cycleId,
-        [FromRoute] string issueId
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid cycle ID")] Guid cycleId,
+        [RouteGuid("Invalid issue ID")] Guid issueId
     )
     {
-        if (!Id(projectId, "project ID", out var pid, out var e))
-        {
-            return e!;
-        }
-        if (!Id(cycleId, "cycle ID", out var cid, out e))
-        {
-            return e!;
-        }
-        if (!Id(issueId, "issue ID", out var iid, out e))
-        {
-            return e!;
-        }
-        await cycleService.RemoveIssueAsync(slug, pid, cid, iid, HttpContext.Me().Id, HttpContext.RequestAborted);
+        await cycleService.RemoveIssueAsync(slug, projectId, cycleId, issueId, HttpContext.Me().Id, HttpContext.RequestAborted);
         return Results.NoContent();
     }
 
@@ -172,27 +127,19 @@ public sealed class CyclesController(
     [CycleModuleErrors("Failed to complete cycle")]
     public async Task<IResult> TransferIssues(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string cycleId
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid cycle ID")] Guid cycleId,
+        [JsonBody(AllowEmpty = true)] TransferIssuesRequest? body
     )
     {
-        if (!Id(projectId, "project ID", out var pid, out var e))
-        {
-            return e!;
-        }
-        if (!Id(cycleId, "cycle ID", out var cid, out e))
-        {
-            return e!;
-        }
-        var b = await Optional(HttpContext);
+        var t = JsonBodyGuard.Require(body).TargetCycleId;
         Guid? target = null;
-        var t = b.Str("target_cycle_id");
         if (!string.IsNullOrEmpty(t))
         {
             target = Guid.TryParse(t, out var tg) ? tg : throw new BadBody("Invalid target_cycle_id");
         }
-        var (cy, moved) = await cycleService.CompleteAsync(slug, pid, cid, target, HttpContext.Me().Id, HttpContext.RequestAborted);
-        return Results.Ok(new Dictionary<string, object?> { ["cycle"] = cy.ToJson(), ["transferred_count"] = moved });
+        var (cy, moved) = await cycleService.CompleteAsync(slug, projectId, cycleId, target, HttpContext.Me().Id, HttpContext.RequestAborted);
+        return Results.Ok(new Dictionary<string, object?> { ["cycle"] = cy.ToResponse(), ["transferred_count"] = moved });
     }
 
     /// <summary>API: lấy tiến độ của một cycle.</summary>
@@ -202,10 +149,8 @@ public sealed class CyclesController(
     [CycleModuleErrors("Failed to get cycle progress")]
     public async Task<IResult> GetProgress(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string cycleId
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid cycle ID")] Guid cycleId
     ) =>
-        !Id(projectId, "project ID", out var pid, out var e) ? e!
-        : !Id(cycleId, "cycle ID", out var cid, out e) ? e!
-        : Results.Ok(await cycleService.ProgressAsync(slug, pid, cid, HttpContext.Me().Id, HttpContext.RequestAborted));
+        Results.Ok(await cycleService.ProgressAsync(slug, projectId, cycleId, HttpContext.Me().Id, HttpContext.RequestAborted));
 }

@@ -1,8 +1,6 @@
-using Devlane.Domain.Common;
-
 namespace Devlane.Domain.Projects;
 
-/// <summary>Port of model.State (table "states"; Oracle columns "group" and "default" are quoted reserved words).</summary>
+/// <summary>State (bảng "states"; cột "group" và "default" là từ khoá của Oracle nên phải đặt trong ngoặc kép).</summary>
 public sealed class ProjectState
 {
     public Guid Id { get; set; }
@@ -17,21 +15,4 @@ public sealed class ProjectState
     public double Sequence { get; set; } = 65535;
     public string? Group { get; set; } = "backlog";
     public bool Default { get; set; }
-
-    /// <summary>Chuyển trạng thái thành object JSON để trả về client.</summary>
-    public Dictionary<string, object?> ToJson()
-    {
-        var d = new Dictionary<string, object?> { ["id"] = Id, ["name"] = Name };
-        ProjectJson.Put(d, "description", Description);
-        d["color"] = Color;
-        ProjectJson.Put(d, "slug", Slug);
-        d["project_id"] = ProjectId;
-        d["workspace_id"] = WorkspaceId;
-        d["created_at"] = ProjectJson.U(CreatedAt);
-        d["updated_at"] = ProjectJson.U(UpdatedAt);
-        d["sequence"] = Sequence;
-        d["group"] = Group ?? "";
-        d["default"] = Default;
-        return d;
-    }
 }

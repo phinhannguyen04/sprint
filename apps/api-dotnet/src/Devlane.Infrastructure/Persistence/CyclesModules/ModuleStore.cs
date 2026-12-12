@@ -5,7 +5,7 @@ using Devlane.Domain.CyclesModules;
 
 namespace Devlane.Infrastructure.Persistence.CyclesModules;
 
-/// <summary>Port of store.ModuleStore (modules, members, issues, links).</summary>
+/// <summary>Truy cập dữ liệu module, thành viên, work item và liên kết.</summary>
 public sealed class ModuleStore(IDbConnectionFactory db) : IModuleStore
 {
     private const string Cols = "id, name, description, start_date, target_date, status, project_id, workspace_id, lead_id, sort_order, created_at, updated_at, created_by_id, updated_by_id";

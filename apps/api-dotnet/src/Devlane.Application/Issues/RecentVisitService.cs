@@ -3,7 +3,7 @@ using Devlane.Application.Workspaces;
 
 namespace Devlane.Application.Issues;
 
-/// <summary>Port of service.RecentVisitService.</summary>
+/// <summary>Danh sách mục vừa xem.</summary>
 public sealed class RecentVisitService(IUserRecentVisitStore visits, IWorkspaceStore workspaces, IIssueStore issues, IProjectStore projects)
 {
     /// <summary>Lấy id workspace sau khi kiểm tra người dùng là thành viên.</summary>
@@ -18,11 +18,11 @@ public sealed class RecentVisitService(IUserRecentVisitStore visits, IWorkspaceS
     }
 
     /// <summary>Liệt kê các mục truy cập gần đây kèm tên hiển thị.</summary>
-    public async Task<List<Dictionary<string, object?>>> ListWithDetailsAsync(string slug, Guid userId, int limit, CancellationToken ct)
+    public async Task<List<UserRecentVisitResponse>> ListWithDetailsAsync(string slug, Guid userId, int limit, CancellationToken ct)
     {
         var wsId = await EnsureWorkspaceAsync(slug, userId, ct);
         var list = await visits.ListAsync(wsId, userId, limit, ct);
-        var res = new List<Dictionary<string, object?>>();
+        var res = new List<UserRecentVisitResponse>();
         foreach (var v in list)
         {
             string? title = null, ident = null;
@@ -58,7 +58,7 @@ public sealed class RecentVisitService(IUserRecentVisitStore visits, IWorkspaceS
                         break;
                 }
             }
-            res.Add(v.ToJson(title, ident));
+            res.Add(v.ToResponse(title, ident));
         }
         return res;
     }

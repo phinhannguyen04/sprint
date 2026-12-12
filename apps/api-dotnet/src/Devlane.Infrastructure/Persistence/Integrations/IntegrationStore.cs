@@ -6,7 +6,7 @@ using Oracle.ManagedDataAccess.Client;
 
 namespace Devlane.Infrastructure.Persistence.Integrations;
 
-/// <summary>Port of store.IntegrationStore + WorkspaceIntegrationStore.</summary>
+/// <summary>Truy cập dữ liệu tích hợp và tích hợp đã cài trong workspace.</summary>
 public sealed class IntegrationStore(IDbConnectionFactory db) : IIntegrationStore
 {
     private const string Cols = "id, title, provider, network, description, author, webhook_url, redirect_url, metadata, verified, avatar_url, created_at, updated_at, created_by_id, updated_by_id";

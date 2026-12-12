@@ -1,7 +1,10 @@
-using Devlane.Api.Errors;
 using System.Globalization;
+using Devlane.Api.Binding;
 using Devlane.Api.Common;
+using Devlane.Api.Contracts.Issues;
+using Devlane.Api.Errors;
 using Devlane.Application.Issues;
+using Devlane.Application.Users;
 using Devlane.Domain.Issues;
 using Devlane.Domain.Users;
 using Microsoft.AspNetCore.Authorization;
@@ -22,10 +25,10 @@ public sealed class IssueLinksController(
     [IssueErrors("Failed to list links", NotFound = "Not found")]
     public async Task<IResult> ListIssueLinks(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string pk
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid issue ID")] Guid pk
     ) =>
-        !Ids(projectId, pk, out var pid, out var iid, out var e) ? e! : JsonList(await issueService.ListLinksAsync(slug, pid, iid, HttpContext.Me().Id, HttpContext.RequestAborted), l => l.ToJson());
+        JsonList(await issueService.ListLinksAsync(slug, projectId, pk, HttpContext.Me().Id, HttpContext.RequestAborted), l => l.ToResponse());
 
     /// <summary>API: thêm liên kết vào issue.</summary>
     [HttpPost("api/workspaces/{slug}/projects/{projectId}/issues/{pk}/issue-links/")]
@@ -33,26 +36,20 @@ public sealed class IssueLinksController(
     [IssueErrors("Failed to create link", NotFound = "Not found")]
     public async Task<IResult> CreateIssueLink(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string pk
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid issue ID")] Guid pk,
+        [JsonBody] CreateIssueLinkRequest? b
     )
     {
-        if (!Ids(projectId, pk, out var pid, out var iid, out var e))
-        {
-            return e!;
-        }
-        var b = await Body.ReadAsync(HttpContext);
         if (b is null)
         {
             return Detail("Invalid request", "invalid JSON");
         }
-        var title = b.Str("title");
-        var url = b.Str("url");
-        if (string.IsNullOrEmpty(url))
+        if (string.IsNullOrEmpty(b.Url))
         {
-            return Detail("Invalid request", IssueBodyX.RequiredDetail("URL"));
+            return Detail("Invalid request", IssueRequestRules.RequiredDetail("url"));
         }
-        return Results.Json((await issueService.CreateLinkAsync(slug, pid, iid, HttpContext.Me().Id, title ?? "", url, HttpContext.RequestAborted)).ToJson(), statusCode: 201);
+        return Results.Json((await issueService.CreateLinkAsync(slug, projectId, pk, HttpContext.Me().Id, b.Title ?? "", b.Url, HttpContext.RequestAborted)).ToResponse(), statusCode: 201);
     }
 
     /// <summary>API: cập nhật liên kết của issue.</summary>
@@ -61,28 +58,13 @@ public sealed class IssueLinksController(
     [IssueErrors("Failed to update link", NotFound = "Not found")]
     public async Task<IResult> UpdateIssueLink(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string pk,
-        [FromRoute] string linkId
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid issue ID")] Guid pk,
+        [RouteGuid("Invalid link ID")] Guid linkId,
+        [JsonBody] UpdateIssueLinkRequest? b
     )
     {
-        if (!Ids(projectId, pk, out var pid, out var iid, out var e))
-        {
-            return e!;
-        }
-        if (!Guid.TryParse(linkId, out var lid))
-        {
-            return Err(400, "Invalid link ID");
-        }
-        string? title = null, url = null;
-        try
-        {
-            var b = await Body.ReadAsync(HttpContext);
-            title = b?.Str("title");
-            url = b?.Str("url");
-        }
-        catch (BadBody) { }
-        return Ok((await issueService.UpdateLinkAsync(slug, pid, iid, lid, HttpContext.Me().Id, title ?? "", url ?? "", HttpContext.RequestAborted)).ToJson());
+        return Results.Ok((await issueService.UpdateLinkAsync(slug, projectId, pk, linkId, HttpContext.Me().Id, b?.Title ?? "", b?.Url ?? "", HttpContext.RequestAborted)).ToResponse());
     }
 
     /// <summary>API: xoá liên kết của issue.</summary>
@@ -91,20 +73,12 @@ public sealed class IssueLinksController(
     [IssueErrors("Failed to delete link", NotFound = "Not found")]
     public async Task<IResult> DeleteIssueLink(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string pk,
-        [FromRoute] string linkId
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid issue ID")] Guid pk,
+        [RouteGuid("Invalid link ID")] Guid linkId
     )
     {
-        if (!Ids(projectId, pk, out var pid, out var iid, out var e))
-        {
-            return e!;
-        }
-        if (!Guid.TryParse(linkId, out var lid))
-        {
-            return Err(400, "Invalid link ID");
-        }
-        await issueService.DeleteLinkAsync(slug, pid, iid, lid, HttpContext.Me().Id, HttpContext.RequestAborted);
+        await issueService.DeleteLinkAsync(slug, projectId, pk, linkId, HttpContext.Me().Id, HttpContext.RequestAborted);
         return Results.NoContent();
     }
 }

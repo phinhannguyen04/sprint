@@ -1,8 +1,11 @@
-using Devlane.Api.Errors;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Devlane.Api.Binding;
 using Devlane.Api.Common;
+using Devlane.Api.Contracts.Projects;
+using Devlane.Api.Errors;
 using Devlane.Application.Projects;
+using Devlane.Application.Users;
 using Devlane.Domain.Projects;
 using Devlane.Domain.Users;
 using Microsoft.AspNetCore.Authorization;
@@ -19,33 +22,22 @@ public sealed class ProjectInvitationsController(
     /// <summary>API: liệt kê lời mời của project.</summary>
     [HttpGet("api/workspaces/{slug}/projects/{projectId}/invitations/")]
     [ProjectErrors("Failed to list invitations", NotFound = "Project not found")]
-    public async Task<IResult> ListInvitations([FromRoute] string slug, [FromRoute] string projectId) =>
-        !Guid.TryParse(projectId, out var pid) ? Err(400, "Invalid project ID")
-        : List(await projectService.ListInvitesAsync(slug, pid, HttpContext.Me().Id, HttpContext.RequestAborted), i => i.ToJson());
+    public async Task<IResult> ListInvitations([FromRoute] string slug, [RouteGuid("Invalid project ID")] Guid projectId) =>
+        List(await projectService.ListInvitesAsync(slug, projectId, HttpContext.Me().Id, HttpContext.RequestAborted), i => i.ToResponse());
 
     /// <summary>API: tạo lời mời vào project.</summary>
     [HttpPost("api/workspaces/{slug}/projects/{projectId}/invitations/")]
     [ProjectErrors("Failed to create invite", NotFound = "Project not found")]
     [ErrorResponse(ProjectError.InvalidRole, 400, "Invalid role")]
-    public async Task<IResult> CreateInvitation([FromRoute] string slug, [FromRoute] string projectId)
+    public async Task<IResult> CreateInvitation([FromRoute] string slug, [RouteGuid("Invalid project ID")] Guid projectId, [JsonBody] CreateProjectInvitationRequest? b)
     {
-        if (!Guid.TryParse(projectId, out var pid))
+        if (string.IsNullOrEmpty(b?.Email))
         {
-            return Err(400, "Invalid project ID");
+            return Results.Json(new { error = "Invalid request", detail = "email is required" }, statusCode: 400);
         }
-        var b = await Body.ReadAsync(HttpContext);
-        var email = b?.Str("email");
-        if (b is null || string.IsNullOrEmpty(email))
-        {
-            return Results.Json(new { error = "Invalid request", detail = "Key: 'Email' Error:Field validation for 'Email' failed on the 'required' tag" }, statusCode: 400);
-        }
-        var role = b.Short("role") ?? 0;
-        if (role == 0)
-        {
-            role = 10;
-        }
-        var inv = await projectService.CreateInviteAsync(slug, pid, HttpContext.Me().Id, email, role, HttpContext.RequestAborted);
-        return Results.Json(inv.ToJson(), statusCode: 201);
+        var role = b.Role is null or 0 ? (short)10 : b.Role.Value;
+        var inv = await projectService.CreateInviteAsync(slug, projectId, HttpContext.Me().Id, b.Email, role, HttpContext.RequestAborted);
+        return Results.Json(inv.ToResponse(), statusCode: 201);
     }
 
     /// <summary>API: lấy một lời mời.</summary>
@@ -54,12 +46,10 @@ public sealed class ProjectInvitationsController(
     [ErrorResponse(ProjectError.InviteNotFound, 404, "Invite not found")]
     public async Task<IResult> GetInvitation(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string pk
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid invite id")] Guid pk
     ) =>
-        !Guid.TryParse(projectId, out var pid) ? Err(400, "Invalid project ID")
-        : !Guid.TryParse(pk, out var iid) ? Err(400, "Invalid invite id")
-        : Ok((await projectService.GetInviteAsync(slug, pid, iid, HttpContext.Me().Id, HttpContext.RequestAborted)).ToJson());
+        Results.Ok((await projectService.GetInviteAsync(slug, projectId, pk, HttpContext.Me().Id, HttpContext.RequestAborted)).ToResponse());
 
     /// <summary>API: thu hồi lời mời.</summary>
     [HttpDelete("api/workspaces/{slug}/projects/{projectId}/invitations/{pk}/")]
@@ -67,19 +57,11 @@ public sealed class ProjectInvitationsController(
     [ErrorResponse(ProjectError.InviteNotFound, 404, "Invite not found")]
     public async Task<IResult> DeleteInvitation(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string pk
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid invite id")] Guid pk
     )
     {
-        if (!Guid.TryParse(projectId, out var pid))
-        {
-            return Err(400, "Invalid project ID");
-        }
-        if (!Guid.TryParse(pk, out var iid))
-        {
-            return Err(400, "Invalid invite id");
-        }
-        await projectService.DeleteInviteAsync(slug, pid, iid, HttpContext.Me().Id, HttpContext.RequestAborted);
+        await projectService.DeleteInviteAsync(slug, projectId, pk, HttpContext.Me().Id, HttpContext.RequestAborted);
         return Results.NoContent();
     }
 
@@ -89,30 +71,27 @@ public sealed class ProjectInvitationsController(
     [ErrorResponse(ProjectError.InviteNotFound, 404, "Invite not found or already accepted")]
     public async Task<IResult> AcceptInvitation(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string pk
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid invite id")] Guid pk
     ) =>
-        !Guid.TryParse(projectId, out var pid) ? Err(400, "Invalid project ID")
-        : !Guid.TryParse(pk, out var iid) ? Err(400, "Invalid invite id")
-        : Ok((await projectService.JoinByInviteIdAsync(slug, pid, iid, HttpContext.Me().Id, HttpContext.RequestAborted)).ToJson());
+        Results.Ok((await projectService.JoinByInviteIdAsync(slug, projectId, pk, HttpContext.Me().Id, HttpContext.RequestAborted)).ToResponse());
 
     /// <summary>API: tham gia project bằng token.</summary>
     [HttpPost("api/workspaces/{slug}/projects/join/")]
     [ProjectErrors("Failed to join project")]
     [ErrorResponse(ProjectError.InviteNotFound, 404, "Invite not found or already accepted")]
-    public async Task<IResult> JoinProjects()
+    public async Task<IResult> JoinProjects([JsonBody] JoinProjectRequest? b)
     {
-        var token = (await Body.ReadAsync(HttpContext))?.TryStr("token");
-        if (string.IsNullOrEmpty(token))
+        if (string.IsNullOrEmpty(b?.Token))
         {
-            return Results.Json(new { error = "Invalid request", detail = "Key: 'Token' Error:Field validation for 'Token' failed on the 'required' tag" }, statusCode: 400);
+            return Results.Json(new { error = "Invalid request", detail = "token is required" }, statusCode: 400);
         }
-        return Ok((await projectService.JoinByTokenAsync(token, HttpContext.Me().Id, HttpContext.RequestAborted)).ToJson());
+        return Results.Ok((await projectService.JoinByTokenAsync(b.Token, HttpContext.Me().Id, HttpContext.RequestAborted)).ToResponse());
     }
 
     /// <summary>API: liệt kê lời mời của người dùng hiện tại.</summary>
     [HttpGet("api/users/me/workspaces/{slug}/projects/invitations/")]
     [ProjectErrors("Failed to list invitations", NotFound = "Workspace not found")]
     public async Task<IResult> ListMyInvitations([FromRoute] string slug) =>
-        List(await projectService.ListUserInvitationsAsync(slug, HttpContext.Me().Id, HttpContext.RequestAborted), i => i.ToJson());
+        List(await projectService.ListUserInvitationsAsync(slug, HttpContext.Me().Id, HttpContext.RequestAborted), i => i.ToResponse());
 }

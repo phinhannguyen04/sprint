@@ -1,9 +1,12 @@
-using Devlane.Api.Errors;
 using System.Globalization;
 using System.Text.Json;
+using Devlane.Api.Binding;
 using Devlane.Api.Common;
+using Devlane.Api.Contracts.EpicsEstimates;
+using Devlane.Api.Errors;
 using Devlane.Application.EpicsEstimates;
 using Devlane.Application.Projects;
+using Devlane.Application.Users;
 using Devlane.Domain.EpicsEstimates;
 using Devlane.Domain.Users;
 using Microsoft.AspNetCore.Authorization;
@@ -21,45 +24,28 @@ public sealed class EpicsController(
     /// <summary>API: liệt kê epic của project.</summary>
     [HttpGet("api/workspaces/{slug}/projects/{projectId}/epics/")]
     [EpicEstimateErrors("Failed to list epics")]
-    public async Task<IResult> ListEpics([FromRoute] string slug, [FromRoute] string projectId)
+    public async Task<IResult> ListEpics([FromRoute] string slug, [RouteGuid("Invalid project ID")] Guid projectId)
     {
-        if (!Parse(projectId, out var pid))
-        {
-            return Err(400, "Invalid project ID");
-        }
-        return Results.Ok((await epicService.ListAsync(slug, pid, HttpContext.Me().Id, HttpContext.RequestAborted)).Select(e => e.ToJson()).ToList());
+        return Results.Ok((await epicService.ListAsync(slug, projectId, HttpContext.Me().Id, HttpContext.RequestAborted)).Select(e => e.ToResponse()).ToList());
     }
 
     /// <summary>API: lấy tiến độ của các epic.</summary>
     [HttpGet("api/workspaces/{slug}/projects/{projectId}/epics-progress/")]
     [EpicEstimateErrors("Failed to load epic progress")]
-    public async Task<IResult> GetEpicsProgress([FromRoute] string slug, [FromRoute] string projectId)
+    public async Task<IResult> GetEpicsProgress([FromRoute] string slug, [RouteGuid("Invalid project ID")] Guid projectId)
     {
-        if (!Parse(projectId, out var pid))
-        {
-            return Err(400, "Invalid project ID");
-        }
-        return Results.Ok(await epicService.ProgressAsync(slug, pid, HttpContext.Me().Id, HttpContext.RequestAborted));
+        return Results.Ok(await epicService.ProgressAsync(slug, projectId, HttpContext.Me().Id, HttpContext.RequestAborted));
     }
 
     /// <summary>API: tạo epic mới.</summary>
     [HttpPost("api/workspaces/{slug}/projects/{projectId}/epics/")]
     [EpicEstimateErrors("Failed to create epic")]
-    public async Task<IResult> CreateEpic([FromRoute] string slug, [FromRoute] string projectId)
+    public async Task<IResult> CreateEpic([FromRoute] string slug, [RouteGuid("Invalid project ID")] Guid projectId, [JsonBody] CreateEpicRequest? body)
     {
-        if (!Parse(projectId, out var pid))
-        {
-            return Err(400, "Invalid project ID");
-        }
-        var body = await RequireBodyAsync(HttpContext);
-        var name = RequiredName(body);
-        var desc = body.Str("description") ?? "";
-        var prio = body.Str("priority") ?? "";
-        var state = GuidOf(body, "state_id");
-        var asg = GuidList(body, "assignee_ids") ?? [];
-        var lab = GuidList(body, "label_ids") ?? [];
-        var e = await epicService.CreateAsync(slug, pid, HttpContext.Me().Id, name, desc, prio, state, asg, lab, HttpContext.RequestAborted);
-        return Results.Json(e.ToJson(), statusCode: 201);
+        var b = JsonBodyGuard.Require(body);
+        var name = RequiredName(b.Name);
+        var e = await epicService.CreateAsync(slug, projectId, HttpContext.Me().Id, name, b.Description ?? "", b.Priority ?? "", b.StateId, b.AssigneeIds ?? [], b.LabelIds ?? [], HttpContext.RequestAborted);
+        return Results.Json(e.ToResponse(), statusCode: 201);
     }
 
     /// <summary>API: lấy một epic.</summary>
@@ -67,19 +53,11 @@ public sealed class EpicsController(
     [EpicEstimateErrors("Failed to get epic")]
     public async Task<IResult> GetEpic(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string epicId
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid epic ID")] Guid epicId
     )
     {
-        if (!Parse(projectId, out var pid))
-        {
-            return Err(400, "Invalid project ID");
-        }
-        if (!Parse(epicId, out var eid))
-        {
-            return Err(400, "Invalid epic ID");
-        }
-        return Results.Ok((await epicService.GetAsync(slug, pid, eid, HttpContext.Me().Id, HttpContext.RequestAborted)).ToJson());
+        return Results.Ok((await epicService.GetAsync(slug, projectId, epicId, HttpContext.Me().Id, HttpContext.RequestAborted)).ToResponse());
     }
 
     /// <summary>API: cập nhật epic.</summary>
@@ -87,46 +65,16 @@ public sealed class EpicsController(
     [EpicEstimateErrors("Failed to update epic")]
     public async Task<IResult> UpdateEpic(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string epicId
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid epic ID")] Guid epicId,
+        [JsonBody] UpdateEpicRequest? body
     )
     {
-        if (!Parse(projectId, out var pid))
-        {
-            return Err(400, "Invalid project ID");
-        }
-        if (!Parse(epicId, out var eid))
-        {
-            return Err(400, "Invalid epic ID");
-        }
         var uid = HttpContext.Me().Id;
-        await epicService.GetAsync(slug, pid, eid, uid, HttpContext.RequestAborted); // 404 before the body is read, like Go
-        var body = await Body.ReadAsync(HttpContext); // Go ignored bind errors here
-        string? name = null, prio = null, desc = null;
-        Guid? state = null;
-        List<Guid>? asg = null, lab = null;
-        if (body is not null)
-        {
-            name = body.TryStr("name");
-            if (name == "")
-            {
-                name = null;
-            }
-            prio = body.TryStr("priority");
-            if (prio == "")
-            {
-                prio = null;
-            }
-            desc = body.TryStr("description");
-            try
-            {
-                state = GuidOf(body, "state_id");
-                asg = GuidList(body, "assignee_ids");
-                lab = GuidList(body, "label_ids");
-            }
-            catch (BadBody) { /* ignored */ }
-        }
-        return Results.Ok((await epicService.UpdateAsync(slug, pid, eid, uid, name, prio, desc, state, asg, lab, HttpContext.RequestAborted)).ToJson());
+        await epicService.GetAsync(slug, projectId, epicId, uid, HttpContext.RequestAborted); // a missing epic is a 404 whatever the body holds
+        var name = string.IsNullOrEmpty(body?.Name) ? null : body.Name;
+        var priority = string.IsNullOrEmpty(body?.Priority) ? null : body.Priority;
+        return Results.Ok((await epicService.UpdateAsync(slug, projectId, epicId, uid, name, priority, body?.Description, body?.StateId, body?.AssigneeIds, body?.LabelIds, HttpContext.RequestAborted)).ToResponse());
     }
 
     /// <summary>API: xoá epic.</summary>
@@ -134,19 +82,11 @@ public sealed class EpicsController(
     [EpicEstimateErrors("Failed to delete epic")]
     public async Task<IResult> DeleteEpic(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string epicId
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid epic ID")] Guid epicId
     )
     {
-        if (!Parse(projectId, out var pid))
-        {
-            return Err(400, "Invalid project ID");
-        }
-        if (!Parse(epicId, out var eid))
-        {
-            return Err(400, "Invalid epic ID");
-        }
-        await epicService.DeleteAsync(slug, pid, eid, HttpContext.Me().Id, HttpContext.RequestAborted);
+        await epicService.DeleteAsync(slug, projectId, epicId, HttpContext.Me().Id, HttpContext.RequestAborted);
         return Results.NoContent();
     }
 
@@ -155,19 +95,11 @@ public sealed class EpicsController(
     [EpicEstimateErrors("Failed to list epic issues")]
     public async Task<IResult> ListEpicIssues(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string epicId
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid epic ID")] Guid epicId
     )
     {
-        if (!Parse(projectId, out var pid))
-        {
-            return Err(400, "Invalid project ID");
-        }
-        if (!Parse(epicId, out var eid))
-        {
-            return Err(400, "Invalid epic ID");
-        }
-        return Results.Ok((await epicService.ListChildrenAsync(slug, pid, eid, HttpContext.Me().Id, HttpContext.RequestAborted)).Select(e => e.ToJson()).ToList());
+        return Results.Ok((await epicService.ListChildrenAsync(slug, projectId, epicId, HttpContext.Me().Id, HttpContext.RequestAborted)).Select(e => e.ToResponse()).ToList());
     }
 
     /// <summary>API: thêm issue vào epic.</summary>
@@ -175,21 +107,13 @@ public sealed class EpicsController(
     [EpicEstimateErrors("Failed to add issue to epic")]
     public async Task<IResult> AddIssue(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string epicId
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid epic ID")] Guid epicId,
+        [JsonBody] EpicIssueRequest? body
     )
     {
-        if (!Parse(projectId, out var pid))
-        {
-            return Err(400, "Invalid project ID");
-        }
-        if (!Parse(epicId, out var eid))
-        {
-            return Err(400, "Invalid epic ID");
-        }
-        var body = await RequireBodyAsync(HttpContext);
-        var iid = GuidOf(body, "issue_id") ?? throw new BadBody("Invalid request", "Key: 'IssueID' Error:Field validation for 'IssueID' failed on the 'required' tag");
-        await epicService.AddIssueAsync(slug, pid, eid, iid, HttpContext.Me().Id, HttpContext.RequestAborted);
+        var iid = JsonBodyGuard.Require(body).IssueId ?? throw new BadBody("Invalid request", "issue_id is required");
+        await epicService.AddIssueAsync(slug, projectId, epicId, iid, HttpContext.Me().Id, HttpContext.RequestAborted);
         return Results.NoContent();
     }
 
@@ -198,24 +122,12 @@ public sealed class EpicsController(
     [EpicEstimateErrors("Failed to remove issue from epic")]
     public async Task<IResult> RemoveIssue(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string epicId,
-        [FromRoute] string issueId
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid epic ID")] Guid epicId,
+        [RouteGuid("Invalid issue ID")] Guid issueId
     )
     {
-        if (!Parse(projectId, out var pid))
-        {
-            return Err(400, "Invalid project ID");
-        }
-        if (!Parse(epicId, out var eid))
-        {
-            return Err(400, "Invalid epic ID");
-        }
-        if (!Parse(issueId, out var iid))
-        {
-            return Err(400, "Invalid issue ID");
-        }
-        await epicService.RemoveIssueAsync(slug, pid, eid, iid, HttpContext.Me().Id, HttpContext.RequestAborted);
+        await epicService.RemoveIssueAsync(slug, projectId, epicId, issueId, HttpContext.Me().Id, HttpContext.RequestAborted);
         return Results.NoContent();
     }
 }

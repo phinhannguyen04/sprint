@@ -1,3 +1,4 @@
+using Devlane.Application.Common;
 using Devlane.Application.WorkspaceExtras;
 using Devlane.Application.Workspaces;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -12,9 +13,9 @@ public sealed class MemberErrorsAttribute(string failure) : ApiErrorsAttribute
     {
         var result = context.Exception switch
         {
-            WorkspaceException { Code: WsError.NotFound or WsError.Forbidden } => Error(404, "Workspace not found"),
-            ExtrasException { Code: ExError.MemberNotFound } => Error(404, "Member not found"),
-            ExtrasException { Code: ExError.InvalidRole } => Error(400, "Invalid role"),
+            ServiceException<WsError> { Code: WsError.NotFound or WsError.Forbidden } => Error(404, "Workspace not found"),
+            ServiceException<ExError> { Code: ExError.MemberNotFound } => Error(404, "Member not found"),
+            ServiceException<ExError> { Code: ExError.InvalidRole } => Error(400, "Invalid role"),
             _ => null,
         };
         if (result is null)

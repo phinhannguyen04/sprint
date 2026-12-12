@@ -4,7 +4,7 @@ using Devlane.Domain.Projects;
 
 namespace Devlane.Infrastructure.Persistence.Projects;
 
-/// <summary>Port of store.LabelStore.</summary>
+/// <summary>Truy cập dữ liệu nhãn.</summary>
 public sealed class LabelStore(IDbConnectionFactory db) : ILabelStore
 {
     private const string Cols = "id, name, description, project_id, workspace_id, parent_id, color, sort_order, created_at, updated_at";

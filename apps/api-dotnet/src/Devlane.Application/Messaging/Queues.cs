@@ -1,6 +1,6 @@
 namespace Devlane.Application.Messaging;
 
-/// <summary>Queue names and task types (port of Go internal/queue/queue.go).</summary>
+/// <summary>Tên hàng đợi và loại công việc.</summary>
 public static class Queues
 {
     public const string Emails = "devlane.emails";

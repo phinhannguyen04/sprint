@@ -1,6 +1,6 @@
 namespace Devlane.Application.Webhooks;
 
-/// <summary>Other features call this when an entity changes (Go WebhookService.Dispatch). Best effort: never throws.</summary>
+/// <summary>Gọi khi một entity thay đổi để phát webhook; không bao giờ ném lỗi.</summary>
 public interface IWebhookPublisher
 {
     /// <param name="eventName">project | issue | module | cycle | issue_comment (anything else is ignored).</param>

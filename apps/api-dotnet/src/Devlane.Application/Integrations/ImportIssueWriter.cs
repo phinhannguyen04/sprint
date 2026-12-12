@@ -3,7 +3,7 @@ using Devlane.Application.Workspaces;
 
 namespace Devlane.Application.Integrations;
 
-/// <summary>Creates import rows through the Issues feature's IssueService (same path as Go's issues.Create: activity, notifications, webhooks).</summary>
+/// <summary>Tạo work item từ dòng import qua IssueService, để có đủ lịch sử, thông báo và webhook.</summary>
 public sealed class ImportIssueWriter(IWorkspaceStore workspaces, IssueService issues)
 {
     /// <summary>Tạo một issue từ dữ liệu được nhập.</summary>

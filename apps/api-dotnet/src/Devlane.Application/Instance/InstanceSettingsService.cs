@@ -125,7 +125,7 @@ public sealed class InstanceSettingsService(IInstanceSettingStore store, IInstan
         _ => new(),
     };
 
-    /// <summary>Port of InstanceSettingsHandler.UpdateSetting merge logic. Returns the decrypted saved section.</summary>
+    /// <summary>Gộp giá trị mới vào một mục cấu hình và trả về mục đã lưu ở dạng giải mã.</summary>
     public async Task<JsonObject> UpdateAsync(string key, JsonObject req, CancellationToken ct)
     {
         var existing = await store.GetAsync(key, ct);

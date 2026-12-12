@@ -5,7 +5,7 @@ using Devlane.Domain.Projects;
 
 namespace Devlane.Infrastructure.Persistence.Projects;
 
-/// <summary>Port of store.ProjectStore + store.ProjectInviteStore. Soft delete = set deleted_at (as GORM did).</summary>
+/// <summary>Dữ liệu project và lời mời vào project. Xoá mềm bằng deleted_at.</summary>
 public sealed class ProjectStore(IDbConnectionFactory db) : IProjectStore
 {
     private const string Cols = @"id, workspace_id, name, description, identifier, slug, network, created_at, updated_at, created_by_id,

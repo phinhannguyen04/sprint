@@ -12,10 +12,9 @@ using Microsoft.Extensions.Options;
 namespace Devlane.Api.Auth;
 
 /// <summary>
-/// Port of middleware.RequireAuth. Order: session cookie; then the Authorization Bearer value, first as an API token
-/// (hash lookup, active + unexpired, active user, last_used stamped) and only if that does not match as a raw session key.
-/// A workspace-scoped API token may only reach routes whose {slug} is its own workspace; every other route (including
-/// routes without a slug) is answered 403 "Token is scoped to a different workspace".
+/// Xác thực: trước hết theo cookie phiên; sau đó theo Authorization Bearer, thử là API token (tra hash, còn hiệu lực, người dùng còn hoạt động, ghi last_used)
+/// rồi mới thử là khoá phiên. API token gắn với workspace chỉ dùng được cho route có {slug} của đúng workspace đó; mọi route khác,
+/// kể cả route không có slug, trả 403 "Token is scoped to a different workspace".
 /// </summary>
 public sealed class SessionAuthHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder, AuthService auth,

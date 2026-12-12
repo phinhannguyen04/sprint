@@ -1,3 +1,4 @@
+using Devlane.Application.Common;
 using Devlane.Application.Integrations;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -9,7 +10,7 @@ public sealed class ImportErrorsAttribute : ApiErrorsAttribute
     /// <inheritdoc />
     protected override IResult Map(ExceptionContext context)
     {
-        if (context.Exception is not ImportException e)
+        if (context.Exception is not ServiceException<ImpError> e)
         {
             Log(context, "Importer", "import failed");
             return Error(500, "Import failed");

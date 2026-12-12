@@ -4,7 +4,7 @@ using Devlane.Domain.Notifications;
 
 namespace Devlane.Infrastructure.Persistence.Notifications;
 
-/// <summary>Port of store.UserNotificationPreferenceStore (scoped rows; the account-level row is also handled by AccountStore).</summary>
+/// <summary>Tuỳ chọn thông báo theo phạm vi (dòng cấp tài khoản còn được AccountStore xử lý).</summary>
 public sealed class NotifPrefStore(IDbConnectionFactory db) : INotifPrefStore
 {
     private const string Cols = @"property_change, state_change, comment_enabled, mention, issue_completed, email_property_change,

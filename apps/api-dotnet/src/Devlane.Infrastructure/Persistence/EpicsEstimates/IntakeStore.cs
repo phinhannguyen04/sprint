@@ -1,7 +1,7 @@
 using Dapper;
 using Devlane.Application.EpicsEstimates;
-using Devlane.Domain.Common;
 using Devlane.Domain.EpicsEstimates;
+using Devlane.Infrastructure.Persistence;
 using Oracle.ManagedDataAccess.Client;
 
 namespace Devlane.Infrastructure.Persistence.EpicsEstimates;
@@ -115,7 +115,7 @@ public sealed class IntakeStore(IDbConnectionFactory db) : IIntakeStore
         using var c = await db.OpenAsync(ct);
         var dup = duplicateTo is null ? "" : ", duplicate_to_id = :dup";
         await c.ExecuteAsync($"UPDATE intake_issues SET status = :st, snoozed_till = :till{dup}, updated_by_id = :u, updated_at = :now WHERE id = :id",
-            new { st = status, till = snoozedTill, dup = EpicJson.S(duplicateTo), u = userId.ToString(), now = DateTime.UtcNow, id = id.ToString() });
+            new { st = status, till = snoozedTill, dup = DbId.Of(duplicateTo), u = userId.ToString(), now = DateTime.UtcNow, id = id.ToString() });
     }
 
     /// <inheritdoc />

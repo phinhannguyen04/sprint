@@ -4,7 +4,7 @@ using Oracle.ManagedDataAccess.Client;
 
 namespace Devlane.Infrastructure.Persistence.Issues;
 
-/// <summary>Port of store.SearchStore. Groups whose tables belong to other features are skipped when the table is missing.</summary>
+/// <summary>Truy vấn tìm kiếm; nhóm nào chưa có bảng thì bỏ qua.</summary>
 public sealed class SearchStore(IDbConnectionFactory db, ILogger<ISearchStore> log) : ISearchStore
 {
     /// <summary>Tạo mẫu LIKE đã escape từ từ khoá tìm kiếm.</summary>

@@ -8,7 +8,7 @@ using Devlane.Application.Webhooks;
 
 namespace Devlane.Infrastructure.Webhooks;
 
-/// <summary>Port of Go service/webhook_delivery.go: HMAC-SHA256 signature, 3 attempts, SSRF-guarded dial, no redirects.</summary>
+/// <summary>Gửi webhook: ký HMAC-SHA256, thử 3 lần, chặn SSRF khi kết nối, không theo chuyển hướng.</summary>
 public sealed class HttpWebhookDispatcher : IWebhookDispatcher
 {
     private const int MaxAttempts = 3;
@@ -175,7 +175,7 @@ public sealed class HttpWebhookDispatcher : IWebhookDispatcher
         (IPAddress.Parse("100::"), 64), (IPAddress.Parse("2001:db8::"), 32), (IPAddress.Parse("2001::"), 32),
         (IPAddress.Parse("2001:2::"), 48), (IPAddress.Parse("64:ff9b:1::"), 48), (IPAddress.Parse("2001:10::"), 28),
         (IPAddress.Parse("2001:20::"), 28), (IPAddress.Parse("fec0::"), 10),
-        // v4 private/loopback/link-local ranges (Go's netip.IsPrivate/IsLoopback/IsLinkLocal)
+        // Dải IPv4 riêng, loopback và link-local.
         (IPAddress.Parse("10.0.0.0"), 8), (IPAddress.Parse("172.16.0.0"), 12), (IPAddress.Parse("192.168.0.0"), 16),
         (IPAddress.Parse("127.0.0.0"), 8), (IPAddress.Parse("169.254.0.0"), 16), (IPAddress.Parse("224.0.0.0"), 4),
         (IPAddress.Parse("fc00::"), 7), (IPAddress.Parse("fe80::"), 10), (IPAddress.Parse("ff00::"), 8),

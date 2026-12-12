@@ -14,7 +14,7 @@ public interface IWorkspaceStore
     /// <summary>Kiểm tra slug đã được sử dụng hay chưa.</summary>
     Task<bool> SlugExistsAsync(string slug, Guid? excludeId, CancellationToken ct = default);
 
-    /// <summary>Creates the workspace and its owner membership atomically (Go did two best-effort inserts).</summary>
+    /// <summary>Tạo workspace cùng thành viên chủ sở hữu trong một giao dịch.</summary>
     Task CreateWithOwnerAsync(Workspace w, CancellationToken ct = default);
 
     /// <summary>Lưu thay đổi của workspace.</summary>

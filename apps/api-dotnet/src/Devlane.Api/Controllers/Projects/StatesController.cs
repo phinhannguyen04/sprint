@@ -1,8 +1,11 @@
-using Devlane.Api.Errors;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Devlane.Api.Binding;
 using Devlane.Api.Common;
+using Devlane.Api.Contracts.Projects;
+using Devlane.Api.Errors;
 using Devlane.Application.Projects;
+using Devlane.Application.Users;
 using Devlane.Domain.Projects;
 using Devlane.Domain.Users;
 using Microsoft.AspNetCore.Authorization;
@@ -19,53 +22,41 @@ public sealed class StatesController(
     /// <summary>API: liệt kê trạng thái.</summary>
     [HttpGet("api/workspaces/{slug}/projects/{projectId}/states/")]
     [ProjectErrors("Failed to list states", NotFound = "Not found")]
-    public async Task<IResult> ListStates([FromRoute] string slug, [FromRoute] string projectId) =>
-        !Guid.TryParse(projectId, out var pid) ? Err(400, "Invalid project ID")
-        : List(await stateService.ListAsync(slug, pid, HttpContext.Me().Id, HttpContext.RequestAborted), x => x.ToJson());
+    public async Task<IResult> ListStates([FromRoute] string slug, [RouteGuid("Invalid project ID")] Guid projectId) =>
+        List(await stateService.ListAsync(slug, projectId, HttpContext.Me().Id, HttpContext.RequestAborted), x => x.ToResponse());
 
     /// <summary>API: tạo trạng thái.</summary>
     [HttpPost("api/workspaces/{slug}/projects/{projectId}/states/")]
     [ProjectErrors("Failed to create state", NotFound = "Not found")]
-    public async Task<IResult> CreateState([FromRoute] string slug, [FromRoute] string projectId)
+    public async Task<IResult> CreateState([FromRoute] string slug, [RouteGuid("Invalid project ID")] Guid projectId, [JsonBody] CreateStateRequest? b)
     {
-        if (!Guid.TryParse(projectId, out var pid))
+        if (string.IsNullOrEmpty(b?.Name))
         {
-            return Err(400, "Invalid project ID");
+            return Results.Json(new { error = "Invalid request", detail = "name is required" }, statusCode: 400);
         }
-        var b = await Body.ReadAsync(HttpContext);
-        var name = b?.Str("name");
-        if (b is null || string.IsNullOrEmpty(name))
-        {
-            return Results.Json(new { error = "Invalid request", detail = "Key: 'Name' Error:Field validation for 'Name' failed on the 'required' tag" }, statusCode: 400);
-        }
-        var st = await stateService.CreateAsync(slug, pid, HttpContext.Me().Id, name, b.Str("color") ?? "", b.Str("group") ?? "", HttpContext.RequestAborted);
-        return Results.Json(st.ToJson(), statusCode: 201);
+        var st = await stateService.CreateAsync(slug, projectId, HttpContext.Me().Id, b.Name, b.Color ?? "", b.Group ?? "", HttpContext.RequestAborted);
+        return Results.Json(st.ToResponse(), statusCode: 201);
     }
 
     /// <summary>API: sắp xếp lại trạng thái.</summary>
     [HttpPost("api/workspaces/{slug}/projects/{projectId}/states/reorder/")]
     [ProjectErrors("Failed to reorder states", NotFound = "Not found")]
-    public async Task<IResult> Reorder([FromRoute] string slug, [FromRoute] string projectId)
+    public async Task<IResult> Reorder([FromRoute] string slug, [RouteGuid("Invalid project ID")] Guid projectId, [JsonBody] ReorderStatesRequest? b)
     {
-        if (!Guid.TryParse(projectId, out var pid))
-        {
-            return Err(400, "Invalid project ID");
-        }
-        var raw = await Body.ReadAsync(HttpContext);
-        if (raw is null)
+        if (b is null)
         {
             return Results.Json(new { error = "Invalid request", detail = "invalid JSON" }, statusCode: 400);
         }
         var items = new List<StateSequence>();
-        foreach (var (id, seq) in ReadStatesArray(raw))
+        foreach (var state in b.States ?? [])
         {
-            if (!Guid.TryParse(id, out var sid))
+            if (!Guid.TryParse(state?.Id, out var sid))
             {
                 return Err(400, "Invalid state ID");
             }
-            items.Add(new StateSequence(sid, seq));
+            items.Add(new StateSequence(sid, state.Sequence ?? 0));
         }
-        await stateService.ReorderAsync(slug, pid, HttpContext.Me().Id, items, HttpContext.RequestAborted);
+        await stateService.ReorderAsync(slug, projectId, HttpContext.Me().Id, items, HttpContext.RequestAborted);
         return Results.NoContent();
     }
 
@@ -77,32 +68,15 @@ public sealed class StatesController(
     [ErrorResponse(ProjectError.InvalidStateGroup, 400, "Invalid state group")]
     public async Task<IResult> UpdateState(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string pk
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid state ID")] Guid pk,
+        [JsonBody] UpdateStateRequest? b
     )
     {
-        if (!Guid.TryParse(projectId, out var pid))
-        {
-            return Err(400, "Invalid project ID");
-        }
-        if (!Guid.TryParse(pk, out var sid))
-        {
-            return Err(400, "Invalid state ID");
-        }
-        var b = await Body.ReadAsync(HttpContext);
-        var name = b?.TryStr("name");
-        if (name == "")
-        {
-            name = null;
-        }
-        var color = b?.TryStr("color");
-        if (color == "")
-        {
-            color = null;
-        }
-        var st = await stateService.UpdateAsync(slug, pid, sid, HttpContext.Me().Id, name, color, b?.TryStr("group"),
-            b?.Try(x => x.Dbl("sequence")), b?.Try(x => x.Bool("default")), HttpContext.RequestAborted);
-        return Ok(st.ToJson());
+        var name = string.IsNullOrEmpty(b?.Name) ? null : b.Name;
+        var color = string.IsNullOrEmpty(b?.Color) ? null : b.Color;
+        var st = await stateService.UpdateAsync(slug, projectId, pk, HttpContext.Me().Id, name, color, b?.Group, b?.Sequence, b?.Default, HttpContext.RequestAborted);
+        return Results.Ok(st.ToResponse());
     }
 
     /// <summary>API: xoá trạng thái.</summary>
@@ -112,19 +86,11 @@ public sealed class StatesController(
     [ErrorResponse(ProjectError.Forbidden, 404, "State not found")]
     public async Task<IResult> DeleteState(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string pk
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid state ID")] Guid pk
     )
     {
-        if (!Guid.TryParse(projectId, out var pid))
-        {
-            return Err(400, "Invalid project ID");
-        }
-        if (!Guid.TryParse(pk, out var sid))
-        {
-            return Err(400, "Invalid state ID");
-        }
-        await stateService.DeleteAsync(slug, pid, sid, HttpContext.Me().Id, HttpContext.RequestAborted);
+        await stateService.DeleteAsync(slug, projectId, pk, HttpContext.Me().Id, HttpContext.RequestAborted);
         return Results.NoContent();
     }
 }

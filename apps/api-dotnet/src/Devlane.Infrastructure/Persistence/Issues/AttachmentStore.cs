@@ -4,7 +4,7 @@ using Devlane.Domain.Issues;
 
 namespace Devlane.Infrastructure.Persistence.Issues;
 
-/// <summary>file_assets + issue_attachments (the issue-attachment slice of Go's IssueStore).</summary>
+/// <summary>Dữ liệu tệp đính kèm (bảng file_assets và issue_attachments).</summary>
 public sealed class AttachmentStore(IDbConnectionFactory db) : IAttachmentStore
 {
     private const string AssetCols = "id, asset, attributes, asset_size, is_uploaded, issue_id, project_id, workspace_id";

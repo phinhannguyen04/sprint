@@ -1,6 +1,6 @@
 namespace Devlane.Application.Email;
 
-/// <summary>Port of Go mail/notification.go. sender: assigned | mentioned | commented | state_changed | subscribed.</summary>
+/// <summary>Email thông báo. sender: assigned | mentioned | commented | state_changed | subscribed.</summary>
 public static class NotificationEmail
 {
     /// <summary>Tạo tiêu đề và nội dung email thông báo theo loại sự kiện.</summary>

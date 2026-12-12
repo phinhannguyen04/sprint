@@ -1,4 +1,5 @@
 using Devlane.Api.Common;
+using Devlane.Application.Common;
 using Devlane.Application.CyclesModules;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -17,7 +18,7 @@ public sealed class CycleModuleErrorsAttribute(string failure) : ApiErrorsAttrib
         {
             case BadBody b:
                 return b.Detail is null ? Error(400, b.Message) : InvalidBody(b);
-            case CmException e:
+            case ServiceException<CmError> e:
                 return e.Code switch
                 {
                     CmError.NotFound => Error(404, "Not found"),

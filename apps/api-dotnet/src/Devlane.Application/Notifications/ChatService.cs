@@ -1,27 +1,26 @@
+using System.Text.Json.Serialization;
+using Devlane.Application.Common;
 using Devlane.Application.Realtime;
 using Devlane.Application.Workspaces;
 using Devlane.Domain.Notifications;
 
 namespace Devlane.Application.Notifications;
 
-/// <summary>Port of service.ChatService.</summary>
+/// <summary>Tin nhắn trực tiếp 1:1.</summary>
 public sealed class ChatService(IDirectMessageStore dm, WorkspaceService wss, IWorkspaceStore ws, IRealtimeHub hub)
 {
     private const int MaxBody = 4000;
 
-    public sealed record Conversation(Guid PeerId, DirectMessage? LastMessage, long Unread)
+    /// <summary>Một cuộc trò chuyện 1:1 kèm tin nhắn cuối và số tin chưa đọc.</summary>
+    public sealed record Conversation(
+        [property: JsonPropertyName("peer_id")] Guid PeerId,
+        [property: JsonIgnore] DirectMessage? LastMessage,
+        [property: JsonPropertyName("unread")] long Unread)
     {
-        /// <summary>Chuyển thông tin cuộc trò chuyện thành object JSON.</summary>
-        public Dictionary<string, object?> ToJson()
-        {
-            var d = new Dictionary<string, object?> { ["peer_id"] = PeerId.ToString() };
-            if (LastMessage is not null)
-            {
-                d["last_message"] = LastMessage.ToJson();
-            }
-            d["unread"] = Unread;
-            return d;
-        }
+        /// <summary>Tin nhắn cuối ở dạng trả về cho client.</summary>
+        [JsonPropertyName("last_message")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DirectMessageResponse? LastMessageResponse => LastMessage?.ToResponse();
     }
 
     /// <summary>Lấy id workspace của người dùng; ném lỗi nếu không được chat.</summary>
@@ -31,9 +30,9 @@ public sealed class ChatService(IDirectMessageStore dm, WorkspaceService wss, IW
         {
             return (await wss.GetWithRoleAsync(slug, userId, ct)).Workspace.Id;
         }
-        catch (WorkspaceException)
+        catch (ServiceException<WsError>)
         {
-            throw new NotifException(NotifError.ChatForbidden);
+            throw new ServiceException<NotifError>(NotifError.ChatForbidden);
         }
     }
 
@@ -71,7 +70,7 @@ public sealed class ChatService(IDirectMessageStore dm, WorkspaceService wss, IW
         var w = await WorkspaceAsync(slug, userId, ct);
         if (!await IsMemberAsync(w, peerId, ct))
         {
-            throw new NotifException(NotifError.ChatForbidden);
+            throw new ServiceException<NotifError>(NotifError.ChatForbidden);
         }
         var msgs = await dm.ListBetweenAsync(w, userId, peerId, after, 200, ct);
         try
@@ -88,20 +87,20 @@ public sealed class ChatService(IDirectMessageStore dm, WorkspaceService wss, IW
         body = body.Trim();
         if (body == "")
         {
-            throw new NotifException(NotifError.ChatEmpty);
+            throw new ServiceException<NotifError>(NotifError.ChatEmpty);
         }
         if (System.Text.Encoding.UTF8.GetByteCount(body) > MaxBody)
         {
-            throw new NotifException(NotifError.ChatTooLong);
+            throw new ServiceException<NotifError>(NotifError.ChatTooLong);
         }
         if (userId == peerId)
         {
-            throw new NotifException(NotifError.ChatSelf);
+            throw new ServiceException<NotifError>(NotifError.ChatSelf);
         }
         var w = await WorkspaceAsync(slug, userId, ct);
         if (!await IsMemberAsync(w, peerId, ct))
         {
-            throw new NotifException(NotifError.ChatForbidden);
+            throw new ServiceException<NotifError>(NotifError.ChatForbidden);
         }
         var m = new DirectMessage { WorkspaceId = w, SenderId = userId, ReceiverId = peerId, Body = body };
         await dm.CreateAsync(m, ct);

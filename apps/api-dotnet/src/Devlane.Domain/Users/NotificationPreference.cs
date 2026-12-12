@@ -12,19 +12,4 @@ public sealed class NotificationPreference
     public bool EmailComment { get; set; } = true;
     public bool EmailMention { get; set; } = true;
     public bool EmailIssueCompleted { get; set; } = true;
-
-    /// <summary>Chuyển tuỳ chọn thông báo thành dictionary các cờ bật/tắt.</summary>
-    public object ToJson() => new Dictionary<string, bool>
-    {
-        ["property_change"] = PropertyChange,
-        ["state_change"] = StateChange,
-        ["comment"] = CommentEnabled,
-        ["mention"] = Mention,
-        ["issue_completed"] = IssueCompleted,
-        ["email_property_change"] = EmailPropertyChange,
-        ["email_state_change"] = EmailStateChange,
-        ["email_comment"] = EmailComment,
-        ["email_mention"] = EmailMention,
-        ["email_issue_completed"] = EmailIssueCompleted,
-    };
 }

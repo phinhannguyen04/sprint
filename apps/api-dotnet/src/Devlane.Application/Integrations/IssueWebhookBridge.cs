@@ -4,7 +4,7 @@ using Devlane.Domain.Issues;
 
 namespace Devlane.Application.Integrations;
 
-/// <summary>Fires the "issue" webhook event (Go: IssueService.dispatchIssueWebhook) when the Issues feature raises IssueWebhookAsync.</summary>
+/// <summary>Phát webhook "issue" khi tính năng Issues gọi IssueWebhookAsync.</summary>
 public sealed class IssueWebhookBridge(IWebhookPublisher publisher) : IIssueEvents
 {
     /// <inheritdoc />
@@ -15,6 +15,6 @@ public sealed class IssueWebhookBridge(IWebhookPublisher publisher) : IIssueEven
             ["event"] = "issue",
             ["workspace_id"] = issue.WorkspaceId.ToString(),
             ["project_id"] = issue.ProjectId.ToString(),
-            ["data"] = issue.ToJson(),
+            ["data"] = issue.ToResponse(),
         }, ct);
 }

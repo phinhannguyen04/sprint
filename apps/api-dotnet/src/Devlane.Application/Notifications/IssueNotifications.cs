@@ -10,9 +10,9 @@ using Devlane.Domain.Notifications;
 namespace Devlane.Application.Notifications;
 
 /// <summary>
-/// In-app part of Go service.NotificationService fan-out (IssueAssigned/Mentioned/Commented/StateChanged/FieldChanged/Deleted/Poker).
-/// Receivers = assignees ∪ creator ∪ subscribers (+ mentioned), minus the actor, minus non-workspace-members; preference gating and the
-/// realtime push happen in <see cref="NotificationService.EmitAsync"/>. Email and Slack fan-out are not ported.
+/// Thông báo trong ứng dụng khi work item thay đổi (giao việc, nhắc tên, bình luận, đổi state, đổi trường, xoá, poker).
+/// Người nhận = người được giao ∪ người tạo ∪ người theo dõi (+ người được nhắc), trừ người thao tác và người ngoài workspace;
+/// việc lọc theo tuỳ chọn và đẩy realtime nằm ở <see cref="NotificationService.EmitAsync"/>. Chưa gửi qua email và Slack.
 /// </summary>
 public sealed partial class IssueNotifications(
     NotificationService notifications, IUserStore users, IProjectStore projects, IStateStore states,

@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Devlane.Application.Common;
 using Devlane.Application.Projects;
 using Devlane.Domain.CyclesModules;
 
@@ -48,7 +49,7 @@ public sealed class CycleService(ICycleStore cs, ProjectService projects)
     {
         if (s is { } a && e is { } b && b < a)
         {
-            throw new CmException(CmError.InvalidDates);
+            throw new ServiceException<CmError>(CmError.InvalidDates);
         }
     }
 
@@ -59,9 +60,9 @@ public sealed class CycleService(ICycleStore cs, ProjectService projects)
         {
             return await projects.GetWithRoleAsync(slug, projectId, userId, ct, wsMissingIsForbidden: true);
         }
-        catch (ProjectException)
+        catch (ServiceException<ProjectError>)
         {
-            throw new CmException(CmError.NotFound);
+            throw new ServiceException<CmError>(CmError.NotFound);
         }
     }
 
@@ -109,7 +110,7 @@ public sealed class CycleService(ICycleStore cs, ProjectService projects)
         var cy = await cs.GetByIdAsync(cycleId, ct);
         if (cy is null || cy.ProjectId != projectId)
         {
-            throw new CmException(CmError.NotFound);
+            throw new ServiceException<CmError>(CmError.NotFound);
         }
         cy.Status = Effective(cy);
         cy.IssueCount = await cs.CountAsync(cy.Id, ct);
@@ -149,7 +150,7 @@ public sealed class CycleService(ICycleStore cs, ProjectService projects)
         var cy = await cs.GetByIdAsync(cycleId, ct);
         if (cy is null || cy.ProjectId != projectId)
         {
-            throw new CmException(CmError.NotFound);
+            throw new ServiceException<CmError>(CmError.NotFound);
         }
         await cs.DeleteAsync(cycleId, ct);
     }
@@ -167,7 +168,7 @@ public sealed class CycleService(ICycleStore cs, ProjectService projects)
         var cy = await GetAsync(slug, projectId, cycleId, userId, ct);
         if (await cs.IssueProjectAsync(issueId, ct) != projectId)
         {
-            throw new CmException(CmError.IssueNotFound);
+            throw new ServiceException<CmError>(CmError.IssueNotFound);
         }
         await cs.AddCycleIssueAsync(cy.Id, issueId, cy.ProjectId, cy.WorkspaceId, userId, ct);
     }
@@ -188,12 +189,12 @@ public sealed class CycleService(ICycleStore cs, ProjectService projects)
         {
             if (tid == cycleId)
             {
-                throw new CmException(CmError.InvalidTarget);
+                throw new ServiceException<CmError>(CmError.InvalidTarget);
             }
             target = await cs.GetByIdAsync(tid, ct);
             if (target is null || target.ProjectId != projectId)
             {
-                throw new CmException(CmError.InvalidTarget);
+                throw new ServiceException<CmError>(CmError.InvalidTarget);
             }
         }
         var dist = await cs.StateDistributionAsync(cycleId, ct);

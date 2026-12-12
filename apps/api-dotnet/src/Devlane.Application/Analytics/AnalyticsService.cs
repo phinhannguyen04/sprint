@@ -4,7 +4,7 @@ using Devlane.Domain.Workspaces;
 
 namespace Devlane.Application.Analytics;
 
-/// <summary>Port of service.AnalyticsService.</summary>
+/// <summary>Số liệu phân tích của workspace và project.</summary>
 public sealed class AnalyticsService(IAnalyticsStore store, WorkspaceService wss, ProjectService projects)
 {
     /// <summary>Lấy số liệu phân tích của cả workspace; người không phải quản trị chỉ thấy dữ liệu trong phạm vi của mình.</summary>

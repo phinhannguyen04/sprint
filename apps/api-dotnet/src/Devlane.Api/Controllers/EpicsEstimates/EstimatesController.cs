@@ -1,9 +1,12 @@
-using Devlane.Api.Errors;
 using System.Globalization;
 using System.Text.Json;
+using Devlane.Api.Binding;
 using Devlane.Api.Common;
+using Devlane.Api.Contracts.EpicsEstimates;
+using Devlane.Api.Errors;
 using Devlane.Application.EpicsEstimates;
 using Devlane.Application.Projects;
+using Devlane.Application.Users;
 using Devlane.Domain.EpicsEstimates;
 using Devlane.Domain.Users;
 using Microsoft.AspNetCore.Authorization;
@@ -21,29 +24,20 @@ public sealed class EstimatesController(
     /// <summary>API: liệt kê bộ ước lượng.</summary>
     [HttpGet("api/workspaces/{slug}/projects/{projectId}/estimates/")]
     [EpicEstimateErrors("Failed to list estimates")]
-    public async Task<IResult> ListEstimates([FromRoute] string slug, [FromRoute] string projectId)
+    public async Task<IResult> ListEstimates([FromRoute] string slug, [RouteGuid("Invalid project ID")] Guid projectId)
     {
-        if (!Parse(projectId, out var pid))
-        {
-            return Err(400, "Invalid project ID");
-        }
-        return Results.Ok((await estimateService.ListAsync(slug, pid, HttpContext.Me().Id, HttpContext.RequestAborted)).Select(e => e.ToJson()).ToList());
+        return Results.Ok((await estimateService.ListAsync(slug, projectId, HttpContext.Me().Id, HttpContext.RequestAborted)).Select(e => e.ToResponse()).ToList());
     }
 
     /// <summary>API: tạo bộ ước lượng.</summary>
     [HttpPost("api/workspaces/{slug}/projects/{projectId}/estimates/")]
     [EpicEstimateErrors("Failed to create estimate")]
-    public async Task<IResult> CreateEstimate([FromRoute] string slug, [FromRoute] string projectId)
+    public async Task<IResult> CreateEstimate([FromRoute] string slug, [RouteGuid("Invalid project ID")] Guid projectId, [JsonBody] CreateEstimateRequest? body)
     {
-        if (!Parse(projectId, out var pid))
-        {
-            return Err(400, "Invalid project ID");
-        }
-        var body = await RequireBodyAsync(HttpContext);
-        var name = RequiredName(body);
-        var e = await estimateService.CreateAsync(slug, pid, HttpContext.Me().Id, name, body.Str("description") ?? "", body.Str("type") ?? "", body.Bool("last_used") ?? false,
-            Points(body) ?? [], HttpContext.RequestAborted);
-        return Results.Json(e.ToJson(), statusCode: 201);
+        var b = JsonBodyGuard.Require(body);
+        var name = RequiredName(b.Name);
+        var e = await estimateService.CreateAsync(slug, projectId, HttpContext.Me().Id, name, b.Description ?? "", b.Type ?? "", b.LastUsed ?? false, Points(b.Points) ?? [], HttpContext.RequestAborted);
+        return Results.Json(e.ToResponse(), statusCode: 201);
     }
 
     /// <summary>API: lấy một bộ ước lượng.</summary>
@@ -51,19 +45,11 @@ public sealed class EstimatesController(
     [EpicEstimateErrors("Failed to load estimate")]
     public async Task<IResult> GetEstimate(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string pk
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid estimate ID")] Guid pk
     )
     {
-        if (!Parse(projectId, out var pid))
-        {
-            return Err(400, "Invalid project ID");
-        }
-        if (!Parse(pk, out var id))
-        {
-            return Err(400, "Invalid estimate ID");
-        }
-        return Results.Ok((await estimateService.GetAsync(slug, pid, id, HttpContext.Me().Id, HttpContext.RequestAborted)).ToJson());
+        return Results.Ok((await estimateService.GetAsync(slug, projectId, pk, HttpContext.Me().Id, HttpContext.RequestAborted)).ToResponse());
     }
 
     /// <summary>API: cập nhật bộ ước lượng.</summary>
@@ -71,21 +57,14 @@ public sealed class EstimatesController(
     [EpicEstimateErrors("Failed to update estimate")]
     public async Task<IResult> UpdateEstimate(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string pk
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid estimate ID")] Guid pk,
+        [JsonBody] UpdateEstimateRequest? body
     )
     {
-        if (!Parse(projectId, out var pid))
-        {
-            return Err(400, "Invalid project ID");
-        }
-        if (!Parse(pk, out var id))
-        {
-            return Err(400, "Invalid estimate ID");
-        }
-        var body = await RequireBodyAsync(HttpContext);
-        var e = await estimateService.UpdateAsync(slug, pid, id, HttpContext.Me().Id, body.Str("name"), body.Str("description"), body.Str("type"), body.Bool("last_used"), Points(body), HttpContext.RequestAborted);
-        return Results.Ok(e.ToJson());
+        var b = JsonBodyGuard.Require(body);
+        var e = await estimateService.UpdateAsync(slug, projectId, pk, HttpContext.Me().Id, b.Name, b.Description, b.Type, b.LastUsed, Points(b.Points), HttpContext.RequestAborted);
+        return Results.Ok(e.ToResponse());
     }
 
     /// <summary>API: xoá bộ ước lượng.</summary>
@@ -93,19 +72,11 @@ public sealed class EstimatesController(
     [EpicEstimateErrors("Failed to delete estimate")]
     public async Task<IResult> DeleteEstimate(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string pk
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid estimate ID")] Guid pk
     )
     {
-        if (!Parse(projectId, out var pid))
-        {
-            return Err(400, "Invalid project ID");
-        }
-        if (!Parse(pk, out var id))
-        {
-            return Err(400, "Invalid estimate ID");
-        }
-        await estimateService.DeleteAsync(slug, pid, id, HttpContext.Me().Id, HttpContext.RequestAborted);
+        await estimateService.DeleteAsync(slug, projectId, pk, HttpContext.Me().Id, HttpContext.RequestAborted);
         return Results.NoContent();
     }
 }

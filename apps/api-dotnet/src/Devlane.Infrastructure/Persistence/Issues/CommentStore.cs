@@ -4,7 +4,7 @@ using Devlane.Domain.Issues;
 
 namespace Devlane.Infrastructure.Persistence.Issues;
 
-/// <summary>Port of store.CommentStore.</summary>
+/// <summary>Truy cập dữ liệu bình luận.</summary>
 public sealed class CommentStore(IDbConnectionFactory db) : ICommentStore
 {
     private const string Cols = "id, issue_id, project_id, workspace_id, comment_text, comment_access AS \"Access\", created_at, updated_at, created_by_id, updated_by_id";

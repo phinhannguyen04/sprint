@@ -4,7 +4,7 @@ using Devlane.Domain.Integrations;
 
 namespace Devlane.Infrastructure.Persistence.Integrations;
 
-/// <summary>Port of ImporterStore + ExporterStore.</summary>
+/// <summary>Truy cập dữ liệu import và export.</summary>
 public sealed class ImportExportStore(IDbConnectionFactory db) : IImportExportStore
 {
     private const string ImpCols = @"id, service, status, metadata, config, total_count, processed_count, error_count, error_message, source_filename,

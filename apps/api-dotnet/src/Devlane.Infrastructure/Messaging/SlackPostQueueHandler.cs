@@ -2,10 +2,10 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Devlane.Application.Common;
 using Devlane.Application.Common.Security;
 using Devlane.Application.Integrations;
 using Devlane.Application.Messaging;
-using Devlane.Domain.Common;
 
 namespace Devlane.Infrastructure.Messaging;
 
@@ -28,7 +28,7 @@ public sealed class SlackPostQueueHandler(IIntegrationStore integrations, ILogge
             throw new InvalidOperationException("invalid workspace integration ID");
         }
         var wi = await integrations.GetWiByIdAsync(wiId, ct);
-        var raw = wi is null ? null : IntegrationJson.Obj(wi.Config)?["bot_token"] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+        var raw = wi is null ? null : ResponseValues.Object(wi.Config)?["bot_token"] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
         if (wi is null || string.IsNullOrEmpty(raw))
         {
             throw new InvalidOperationException("workspace integration not found or has no bot_token");

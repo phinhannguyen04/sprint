@@ -1,3 +1,4 @@
+using Devlane.Application.Common;
 using Devlane.Application.WorkspaceExtras;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -11,9 +12,9 @@ public sealed class WebhookErrorsAttribute(string failure) : ApiErrorsAttribute
     {
         var result = context.Exception switch
         {
-            ExtrasException { Code: ExError.WebhookForbidden } => Error(403, "only workspace admins can manage webhooks"),
-            ExtrasException { Code: ExError.WebhookWorkspace or ExError.WebhookNotFound } => Error(404, "Not found"),
-            ExtrasException { Code: ExError.WebhookBadUrl } => Error(400, "webhook url must be a public http(s) URL"),
+            ServiceException<ExError> { Code: ExError.WebhookForbidden } => Error(403, "only workspace admins can manage webhooks"),
+            ServiceException<ExError> { Code: ExError.WebhookWorkspace or ExError.WebhookNotFound } => Error(404, "Not found"),
+            ServiceException<ExError> { Code: ExError.WebhookBadUrl } => Error(400, "webhook url must be a public http(s) URL"),
             _ => null,
         };
         if (result is null)

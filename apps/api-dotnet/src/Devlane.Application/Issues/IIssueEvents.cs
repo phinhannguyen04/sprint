@@ -3,9 +3,8 @@ using Devlane.Domain.Issues;
 namespace Devlane.Application.Issues;
 
 /// <summary>
-/// Optional fan-out hooks for other features (notifications, webhooks, realtime). Register any number of implementations
-/// (services.AddSingleton&lt;IIssueEvents, MyImpl&gt;()); all methods default to no-ops and failures are swallowed so they never fail the
-/// user's action (same best-effort semantics as the Go notification/webhook services).
+/// Điểm móc tuỳ chọn cho tính năng khác (thông báo, webhook, realtime). Đăng ký bao nhiêu bản cũng được
+/// (services.AddSingleton&lt;IIssueEvents, MyImpl&gt;()); mặc định mọi hàm không làm gì và lỗi bị bỏ qua để không làm hỏng thao tác của người dùng.
 /// </summary>
 public interface IIssueEvents
 {

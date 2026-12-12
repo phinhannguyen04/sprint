@@ -7,6 +7,7 @@ using Devlane.Application.Common.Interfaces;
 using Devlane.Application.Notifications;
 using Devlane.Application.Projects;
 using Devlane.Application.Realtime;
+using Devlane.Application.Users;
 using Devlane.Application.Workspaces;
 using Devlane.Domain.Notifications;
 using Devlane.Domain.Users;
@@ -81,7 +82,7 @@ public sealed class EventsController(
                 }
                 while (sub.Reader.TryRead(out var e))
                 {
-                    if (!await Write("event: " + e.Type + "\ndata: " + JsonSerializer.Serialize(e.ToJson()) + "\n\n"))
+                    if (!await Write("event: " + e.Type + "\ndata: " + JsonSerializer.Serialize(e) + "\n\n"))
                     {
                         return;
                     }

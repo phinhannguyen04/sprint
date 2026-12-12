@@ -1,6 +1,6 @@
 namespace Devlane.Application.Webhooks;
 
-/// <summary>Hook for the Webhooks feature to persist webhook_logs rows (Go writeWebhookLog). Default is a no-op; register your own to replace it.</summary>
+/// <summary>Điểm móc để lưu dòng webhook_logs; mặc định không làm gì, đăng ký bản khác để thay.</summary>
 public interface IWebhookLogSink
 {
     /// <summary>Ghi nhật ký một lần gửi webhook.</summary>

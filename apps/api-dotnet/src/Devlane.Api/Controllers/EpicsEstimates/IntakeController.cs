@@ -1,7 +1,9 @@
-using Devlane.Api.Errors;
 using System.Globalization;
 using System.Text.Json;
+using Devlane.Api.Binding;
 using Devlane.Api.Common;
+using Devlane.Api.Contracts.EpicsEstimates;
+using Devlane.Api.Errors;
 using Devlane.Application.EpicsEstimates;
 using Devlane.Application.Projects;
 using Devlane.Domain.EpicsEstimates;
@@ -21,25 +23,17 @@ public sealed class IntakeController(
     /// <summary>API: liệt kê mục intake.</summary>
     [HttpGet("api/workspaces/{slug}/projects/{projectId}/intake-issues/")]
     [EpicEstimateErrors("Intake request failed")]
-    public async Task<IResult> ListIntakeIssues([FromRoute] string slug, [FromRoute] string projectId)
+    public async Task<IResult> ListIntakeIssues([FromRoute] string slug, [RouteGuid("Invalid project ID")] Guid projectId)
     {
-        if (!Parse(projectId, out var pid))
-        {
-            return Err(400, "Invalid project ID");
-        }
-        return Results.Ok(await intakeService.ListAsync(slug, pid, HttpContext.Me().Id, StatusFilter(Request.Query["status"].ToString()), HttpContext.RequestAborted));
+        return Results.Ok(await intakeService.ListAsync(slug, projectId, HttpContext.Me().Id, StatusFilter(Request.Query["status"].ToString()), HttpContext.RequestAborted));
     }
 
     /// <summary>API: đếm số mục intake đang chờ.</summary>
     [HttpGet("api/workspaces/{slug}/projects/{projectId}/intake-issues/count/")]
     [EpicEstimateErrors("Intake request failed")]
-    public async Task<IResult> GetCount([FromRoute] string slug, [FromRoute] string projectId)
+    public async Task<IResult> GetCount([FromRoute] string slug, [RouteGuid("Invalid project ID")] Guid projectId)
     {
-        if (!Parse(projectId, out var pid))
-        {
-            return Err(400, "Invalid project ID");
-        }
-        return Results.Ok(new { pending = await intakeService.PendingCountAsync(slug, pid, HttpContext.Me().Id, HttpContext.RequestAborted) });
+        return Results.Ok(new { pending = await intakeService.PendingCountAsync(slug, projectId, HttpContext.Me().Id, HttpContext.RequestAborted) });
     }
 
     /// <summary>API: chấp nhận, từ chối, tạm hoãn hoặc đánh dấu trùng một mục intake.</summary>
@@ -47,62 +41,54 @@ public sealed class IntakeController(
     [EpicEstimateErrors("Intake request failed")]
     public async Task<IResult> UpdateIntakeIssue(
         [FromRoute] string slug,
-        [FromRoute] string projectId,
-        [FromRoute] string pk
+        [RouteGuid("Invalid project ID")] Guid projectId,
+        [RouteGuid("Invalid intake item ID")] Guid pk,
+        [JsonBody] IntakeActionRequest? body
     )
     {
-        if (!Parse(projectId, out var pid))
-        {
-            return Err(400, "Invalid project ID");
-        }
-        if (!Parse(pk, out var itemId))
-        {
-            return Err(400, "Invalid intake item ID");
-        }
-        var body = await RequireBodyAsync(HttpContext);
-        var action = body.Str("action");
+        var b = JsonBodyGuard.Require(body);
+        var action = b.Action;
         if (string.IsNullOrEmpty(action))
         {
-            throw new BadBody("Invalid request", "Key: 'Action' Error:Field validation for 'Action' failed on the 'required' tag");
+            throw new BadBody("Invalid request", "action is required");
         }
         DateTime? till = null;
-        var tillStr = body.Str("snoozed_till");
-        if (tillStr is not null)
+        if (b.SnoozedTill is not null)
         {
-            if (!DateTimeOffset.TryParse(tillStr, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var t))
+            if (!DateTimeOffset.TryParse(b.SnoozedTill, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var t))
             {
-                throw new BadBody("Invalid request", "parsing time as RFC 3339 failed");
+                throw new BadBody("Invalid request", "snoozed_till must be an RFC 3339 timestamp");
             }
             till = t.UtcDateTime;
         }
-        var dupStr = body.Str("duplicate_to_id");
+        var dupStr = b.DuplicateToId;
         var uid = HttpContext.Me().Id;
         var ct = HttpContext.RequestAborted;
         switch (action)
         {
             case "accept":
-                await intakeService.AcceptAsync(slug, pid, itemId, uid, ct);
+                await intakeService.AcceptAsync(slug, projectId, pk, uid, ct);
                 break;
             case "decline":
-                await intakeService.DeclineAsync(slug, pid, itemId, uid, ct);
+                await intakeService.DeclineAsync(slug, projectId, pk, uid, ct);
                 break;
             case "snooze":
                 if (till is null)
                 {
                     return Err(400, IntakeService.NeedSnooze);
                 }
-                await intakeService.SnoozeAsync(slug, pid, itemId, uid, till.Value, ct);
+                await intakeService.SnoozeAsync(slug, projectId, pk, uid, till.Value, ct);
                 break;
             case "duplicate":
                 if (dupStr is null)
                 {
                     return Err(400, IntakeService.NeedDup);
                 }
-                if (!Parse(dupStr, out var dup))
+                if (!Guid.TryParse(dupStr, out var dup))
                 {
                     return Err(400, "Invalid duplicate_to_id");
                 }
-                await intakeService.DuplicateAsync(slug, pid, itemId, uid, dup, ct);
+                await intakeService.DuplicateAsync(slug, projectId, pk, uid, dup, ct);
                 break;
             default:
                 return Err(400, "Unknown action");

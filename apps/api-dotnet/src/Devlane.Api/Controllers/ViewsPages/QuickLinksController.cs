@@ -1,7 +1,10 @@
-using Devlane.Api.Errors;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Devlane.Api.Binding;
 using Devlane.Api.Common;
+using Devlane.Api.Contracts.ViewsPages;
+using Devlane.Api.Errors;
+using Devlane.Application.Users;
 using Devlane.Application.ViewsPages;
 using Devlane.Domain.Users;
 using Devlane.Domain.ViewsPages;
@@ -21,57 +24,45 @@ public sealed class QuickLinksController(
     [HttpGet("api/workspaces/{slug}/quick-links/")]
     [ViewPageErrors("Failed to list quick links")]
     public async Task<IResult> ListQuickLinks([FromRoute] string slug) =>
-        List(await viewsPagesService.ListLinksAsync(slug, HttpContext.Me().Id, HttpContext.RequestAborted), x => x.ToJson());
+        List(await viewsPagesService.ListLinksAsync(slug, HttpContext.Me().Id, HttpContext.RequestAborted), x => x.ToResponse());
 
     /// <summary>API: tạo liên kết nhanh.</summary>
     [HttpPost("api/workspaces/{slug}/quick-links/")]
     [ViewPageErrors("Failed to create quick link")]
-    public async Task<IResult> CreateQuickLink([FromRoute] string slug)
+    public async Task<IResult> CreateQuickLink([FromRoute] string slug, [JsonBody] CreateQuickLinkRequest? b)
     {
-        var b = await Body.ReadAsync(HttpContext);
         if (b is null)
         {
             return BadJson();
         }
-        var title = b.Str("title") ?? "";
-        var url = b.Str("url");
-        var pid = OptGuid(b, "project_id");
-        if (string.IsNullOrEmpty(url))
+        var pid = OptGuid(b.ProjectId, "project_id");
+        if (string.IsNullOrEmpty(b.Url))
         {
-            return Results.Json(new { error = "Invalid request", detail = "Key: 'URL' Error:Field validation for 'URL' failed on the 'required' tag" }, statusCode: 400);
+            return Results.Json(new { error = "Invalid request", detail = "url is required" }, statusCode: 400);
         }
-        var x = await viewsPagesService.CreateLinkAsync(slug, HttpContext.Me().Id, title, url, pid, HttpContext.RequestAborted);
-        return Results.Json(x.ToJson(), statusCode: 201);
+        var x = await viewsPagesService.CreateLinkAsync(slug, HttpContext.Me().Id, b.Title ?? "", b.Url, pid, HttpContext.RequestAborted);
+        return Results.Json(x.ToResponse(), statusCode: 201);
     }
 
     /// <summary>API: cập nhật liên kết nhanh.</summary>
     [HttpPatch("api/workspaces/{slug}/quick-links/{id}/")]
     [ViewPageErrors("Failed to update quick link")]
-    public async Task<IResult> UpdateQuickLink([FromRoute] string slug, [FromRoute] string id)
+    public async Task<IResult> UpdateQuickLink([FromRoute] string slug, [RouteGuid("Invalid link id")] Guid id, [JsonBody] UpdateQuickLinkRequest? b)
     {
-        if (!Guid.TryParse(id, out var lid))
-        {
-            return Err(400, "Invalid link id");
-        }
-        var b = await Body.ReadAsync(HttpContext);
         if (b is null)
         {
             return BadJson();
         }
-        var x = await viewsPagesService.UpdateLinkAsync(slug, lid, HttpContext.Me().Id, b.Str("title") ?? "", b.Str("url") ?? "", HttpContext.RequestAborted);
-        return Results.Ok(x.ToJson());
+        var x = await viewsPagesService.UpdateLinkAsync(slug, id, HttpContext.Me().Id, b.Title ?? "", b.Url ?? "", HttpContext.RequestAborted);
+        return Results.Ok(x.ToResponse());
     }
 
     /// <summary>API: xoá liên kết nhanh.</summary>
     [HttpDelete("api/workspaces/{slug}/quick-links/{id}/")]
     [ViewPageErrors("Failed to delete quick link")]
-    public async Task<IResult> DeleteQuickLink([FromRoute] string slug, [FromRoute] string id)
+    public async Task<IResult> DeleteQuickLink([FromRoute] string slug, [RouteGuid("Invalid link id")] Guid id)
     {
-        if (!Guid.TryParse(id, out var lid))
-        {
-            return Err(400, "Invalid link id");
-        }
-        await viewsPagesService.DeleteLinkAsync(slug, lid, HttpContext.Me().Id, HttpContext.RequestAborted);
+        await viewsPagesService.DeleteLinkAsync(slug, id, HttpContext.Me().Id, HttpContext.RequestAborted);
         return Results.NoContent();
     }
 }

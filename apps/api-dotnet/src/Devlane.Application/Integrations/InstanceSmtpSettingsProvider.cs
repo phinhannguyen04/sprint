@@ -5,7 +5,7 @@ using Devlane.Application.Instance;
 
 namespace Devlane.Application.Integrations;
 
-/// <summary>Reads the instance "email" section (password decrypted with INSTANCE_ENCRYPTION_KEY). Port of mail.getEmailSettings.</summary>
+/// <summary>Đọc mục "email" của cấu hình instance; mật khẩu được giải mã bằng INSTANCE_ENCRYPTION_KEY.</summary>
 public sealed class InstanceSmtpSettingsProvider(IInstanceSettings settings) : ISmtpSettingsProvider
 {
     /// <inheritdoc />

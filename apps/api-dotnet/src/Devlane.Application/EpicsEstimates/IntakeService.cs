@@ -1,5 +1,5 @@
+using Devlane.Application.Common;
 using Devlane.Application.Projects;
-using Devlane.Domain.Common;
 using Devlane.Domain.EpicsEstimates;
 
 namespace Devlane.Application.EpicsEstimates;
@@ -22,28 +22,29 @@ public sealed class IntakeService(ProjectService projects, IIntakeStore store)
     }
 
     /// <summary>Liệt kê các mục intake kèm thông tin tóm tắt của issue.</summary>
-    public async Task<List<Dictionary<string, object?>>> ListAsync(string slug, Guid projectId, Guid uid, int[]? statuses, CancellationToken ct)
+    public async Task<List<IntakeIssueResponse>> ListAsync(string slug, Guid projectId, Guid uid, int[]? statuses, CancellationToken ct)
     {
         await PrepareAsync(slug, projectId, uid, ct);
         var rows = await store.ListAsync(projectId, statuses, ct);
         var sums = await store.IssueSummariesAsync(rows.Select(r => r.IssueId), ct);
-        var outp = new List<Dictionary<string, object?>>();
+        var outp = new List<IntakeIssueResponse>();
         foreach (var r in rows)
         {
             if (!sums.TryGetValue(r.IssueId, out var s))
             {
                 continue; // issue hard-deleted out from under the row
             }
-            var d = r.ToJson();
-            d["issue"] = new Dictionary<string, object?>
+            outp.Add(r.ToResponse() with
             {
-                ["id"] = s.Id,
-                ["name"] = s.Name,
-                ["sequence_id"] = s.SequenceId,
-                ["priority"] = s.Priority ?? "",
-                ["created_at"] = EpicJson.U(s.CreatedAt),
-            };
-            outp.Add(d);
+                Issue = new IntakeIssueSummaryResponse
+                {
+                    Id = s.Id,
+                    Name = s.Name,
+                    SequenceId = s.SequenceId,
+                    Priority = s.Priority ?? "",
+                    CreatedAt = ResponseValues.Utc(s.CreatedAt),
+                },
+            });
         }
         return outp;
     }

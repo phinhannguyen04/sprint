@@ -4,7 +4,7 @@ using Devlane.Domain.Issues;
 
 namespace Devlane.Infrastructure.Persistence.Issues;
 
-/// <summary>Port of store.IssueActivityStore. Other features may inject it to log activity rows.</summary>
+/// <summary>Lịch sử hoạt động; tính năng khác có thể dùng để ghi thêm dòng.</summary>
 public sealed class IssueActivityStore(IDbConnectionFactory db) : IIssueActivityStore
 {
     private const string Cols = @"id, issue_id, project_id, workspace_id, verb, field, old_value, new_value, comment_text, issue_comment_id,

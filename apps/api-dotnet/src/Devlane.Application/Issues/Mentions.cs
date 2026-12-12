@@ -11,7 +11,7 @@ public static partial class Mentions
     /// <summary>Biểu thức chính quy tìm id trong thẻ nhắc.</summary>
     [GeneratedRegex("""data-id\s*=\s*(?:"([^"]*)"|'([^']*)')""", RegexOptions.IgnoreCase)] private static partial Regex IdRx();
 
-    /// <summary>Port of text.ParseMentionUserIDs: deduplicated user ids from &lt;span data-type="mention" data-id="UUID"&gt;.</summary>
+    /// <summary>Lấy id người được nhắc (không trùng) từ &lt;span data-type="mention" data-id="UUID"&gt;.</summary>
     public static List<Guid> Parse(string? html)
     {
         var res = new List<Guid>();

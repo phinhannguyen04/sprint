@@ -1,7 +1,7 @@
 using Dapper;
 using Devlane.Application.EpicsEstimates;
-using Devlane.Domain.Common;
 using Devlane.Domain.EpicsEstimates;
+using Devlane.Infrastructure.Persistence;
 using Oracle.ManagedDataAccess.Client;
 
 namespace Devlane.Infrastructure.Persistence.EpicsEstimates;
@@ -34,7 +34,7 @@ public sealed class PokerStore(IDbConnectionFactory db) : IPokerStore
         using var c = await db.OpenAsync(ct);
         r.UpdatedAt = DateTime.UtcNow;
         await c.ExecuteAsync(@"UPDATE poker_rounds SET status = :st, final_value = :fv, final_estimate_point_id = :fp, revealed_at = :ra, finalized_at = :fa, updated_at = :now WHERE id = :id",
-            new { st = r.Status, fv = r.FinalValue, fp = EpicJson.S(r.FinalEstimatePointId), ra = r.RevealedAt, fa = r.FinalizedAt, now = r.UpdatedAt, id = r.Id.ToString() });
+            new { st = r.Status, fv = r.FinalValue, fp = DbId.Of(r.FinalEstimatePointId), ra = r.RevealedAt, fa = r.FinalizedAt, now = r.UpdatedAt, id = r.Id.ToString() });
     }
 
     /// <inheritdoc />

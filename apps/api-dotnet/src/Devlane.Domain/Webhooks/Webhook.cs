@@ -1,5 +1,3 @@
-using Devlane.Domain.Common;
-
 namespace Devlane.Domain.Webhooks;
 
 public sealed class Webhook
@@ -20,34 +18,4 @@ public sealed class Webhook
     public DateTime UpdatedAt { get; set; }
     public Guid? CreatedById { get; set; }
     public Guid? UpdatedById { get; set; }
-
-    /// <summary>Go json shape (secret_key is never included).</summary>
-    public Dictionary<string, object?> ToJson()
-    {
-        var d = new Dictionary<string, object?>
-        {
-            ["id"] = Id,
-            ["url"] = Url,
-            ["is_active"] = IsActive,
-            ["project"] = Project,
-            ["issue"] = Issue,
-            ["module"] = Module,
-            ["cycle"] = Cycle,
-            ["issue_comment"] = IssueComment,
-            ["is_internal"] = IsInternal,
-            ["version"] = Version,
-            ["workspace_id"] = WorkspaceId,
-            ["created_at"] = ExtrasJson.Utc(CreatedAt),
-            ["updated_at"] = ExtrasJson.Utc(UpdatedAt),
-        };
-        if (CreatedById is not null)
-        {
-            d["created_by_id"] = CreatedById;
-        }
-        if (UpdatedById is not null)
-        {
-            d["updated_by_id"] = UpdatedById;
-        }
-        return d;
-    }
 }

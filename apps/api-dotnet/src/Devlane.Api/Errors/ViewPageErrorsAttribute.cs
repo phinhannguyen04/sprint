@@ -1,4 +1,5 @@
 using Devlane.Api.Common;
+using Devlane.Application.Common;
 using Devlane.Application.ViewsPages;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -21,7 +22,7 @@ public sealed class ViewPageErrorsAttribute(string failure) : ApiErrorsAttribute
         {
             case BadBody b:
                 return InvalidBody(b);
-            case VpException e:
+            case ServiceException<VpError> e:
                 return e.Code switch
                 {
                     VpError.Forbidden or VpError.ViewNotFound or VpError.PageNotFound => Error(404, "Not found"),

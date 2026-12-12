@@ -4,7 +4,7 @@ using Devlane.Application.Instance;
 
 namespace Devlane.Infrastructure.Persistence.Instance;
 
-/// <summary>Port of store.InstanceSettingStore. Values are JSON objects held in a CLOB.</summary>
+/// <summary>Cấu hình instance; giá trị là JSON object lưu trong CLOB.</summary>
 public sealed class InstanceSettingStore(IDbConnectionFactory db) : IInstanceSettingStore
 {
     /// <inheritdoc />

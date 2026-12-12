@@ -5,7 +5,7 @@ using Devlane.Domain.Workspaces;
 
 namespace Devlane.Infrastructure.Persistence.Instance;
 
-/// <summary>Port of store.InstanceAdminStore (soft delete via deleted_at).</summary>
+/// <summary>Truy cập dữ liệu quản trị viên instance (xoá mềm qua deleted_at).</summary>
 public sealed class InstanceAdminStore(IDbConnectionFactory db) : IInstanceAdminStore
 {
     /// <inheritdoc />

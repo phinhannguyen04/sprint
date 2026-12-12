@@ -1,7 +1,9 @@
-using Devlane.Api.Errors;
 using System.Globalization;
 using System.Text.Json;
+using Devlane.Api.Binding;
 using Devlane.Api.Common;
+using Devlane.Api.Contracts.WorkspaceExtras;
+using Devlane.Api.Errors;
 using Devlane.Application.WorkspaceExtras;
 using Devlane.Application.Workspaces;
 using Devlane.Domain.Users;
@@ -27,9 +29,8 @@ public sealed class ApiTokensController(
     /// <summary>API: tạo API token cá nhân.</summary>
     [HttpPost("api/users/me/tokens/")]
     [ExtrasErrors("Failed to create token")]
-    public async Task<IResult> CreateToken()
+    public async Task<IResult> CreateToken([JsonBody(IgnoreCase = true, NumbersFromStrings = true)] CreateApiTokenRequest? b)
     {
-        var b = await Body<TokenBody>(HttpContext);
         if (b is null || string.IsNullOrEmpty(b.Label))
         {
             return Invalid("label required");
@@ -45,13 +46,9 @@ public sealed class ApiTokensController(
     /// <summary>API: thu hồi API token cá nhân.</summary>
     [HttpDelete("api/users/me/tokens/{id}/")]
     [ExtrasErrors("Failed to revoke token")]
-    public async Task<IResult> DeleteToken([FromRoute] string id)
+    public async Task<IResult> DeleteToken([RouteGuid("Invalid token ID")] Guid id)
     {
-        if (!Guid.TryParse(id, out var tid))
-        {
-            return Er(400, "Invalid token ID");
-        }
-        return await apiTokenService.RevokeMineAsync(tid, HttpContext.Me().Id, HttpContext.RequestAborted) ? Results.NoContent() : Er(404, "Token not found");
+        return await apiTokenService.RevokeMineAsync(id, HttpContext.Me().Id, HttpContext.RequestAborted) ? Results.NoContent() : Err(404, "Token not found");
     }
 
     /// <summary>API: liệt kê API token của workspace.</summary>
@@ -63,9 +60,8 @@ public sealed class ApiTokensController(
     /// <summary>API: tạo API token cho workspace.</summary>
     [HttpPost("api/workspaces/{slug}/tokens/")]
     [WorkspaceTokenErrors("Failed to create token")]
-    public async Task<IResult> CreateWorkspaceToken([FromRoute] string slug)
+    public async Task<IResult> CreateWorkspaceToken([FromRoute] string slug, [JsonBody(IgnoreCase = true, NumbersFromStrings = true)] CreateApiTokenRequest? b)
     {
-        var b = await Body<TokenBody>(HttpContext);
         if (b is null || string.IsNullOrEmpty(b.Label))
         {
             return Invalid("label required");
@@ -81,13 +77,9 @@ public sealed class ApiTokensController(
     /// <summary>API: thu hồi API token của workspace.</summary>
     [HttpDelete("api/workspaces/{slug}/tokens/{id}/")]
     [WorkspaceTokenErrors("Failed to revoke token")]
-    public async Task<IResult> DeleteWorkspaceToken([FromRoute] string slug, [FromRoute] string id)
+    public async Task<IResult> DeleteWorkspaceToken([FromRoute] string slug, [RouteGuid("Invalid token ID")] Guid id)
     {
-        if (!Guid.TryParse(id, out var tid))
-        {
-            return Er(400, "Invalid token ID");
-        }
-        await apiTokenService.RevokeWorkspaceAsync(slug, tid, HttpContext.Me().Id, HttpContext.RequestAborted);
+        await apiTokenService.RevokeWorkspaceAsync(slug, id, HttpContext.Me().Id, HttpContext.RequestAborted);
         return Results.NoContent();
     }
 }

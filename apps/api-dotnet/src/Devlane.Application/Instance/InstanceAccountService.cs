@@ -9,7 +9,7 @@ using Devlane.Domain.Users;
 
 namespace Devlane.Application.Instance;
 
-/// <summary>Port of the account parts of auth.Service and service.AccountService (additive to AuthService).</summary>
+/// <summary>Phần quản lý tài khoản, bổ sung cho AuthService.</summary>
 public sealed class InstanceAccountService(IUserStore users, ISessionStore sessions, IAccountStore accounts, AppConfig cfg, IPasswordHasher hasher)
 {
     private const string DefaultMagicCodeHmacKey = "devlane-insecure-magic-code-hmac-key-change-in-production";
@@ -19,7 +19,7 @@ public sealed class InstanceAccountService(IUserStore users, ISessionStore sessi
     public const string WeakMessage =
         "Password must contain at least 8 characters, one uppercase, one lowercase, one digit, and one special character.";
 
-    /// <summary>Port of auth.ValidatePasswordStrength (length counted in bytes, like Go).</summary>
+    /// <summary>Kiểm tra độ mạnh mật khẩu; độ dài tính theo byte.</summary>
     public static bool IsStrongPassword(string pw)
     {
         if (Encoding.UTF8.GetByteCount(pw) < 8)
@@ -50,7 +50,7 @@ public sealed class InstanceAccountService(IUserStore users, ISessionStore sessi
         return up && lo && di && sp;
     }
 
-    /// <summary>Port of auth.GeneratePassword: 16 chars incl. upper, lower, digit and special.</summary>
+    /// <summary>Sinh mật khẩu 16 ký tự gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt.</summary>
     public static string GeneratePassword()
     {
         const string upper = "ABCDEFGHJKLMNPQRSTUVWXYZ", lower = "abcdefghijkmnopqrstuvwxyz", digits = "23456789", special = "!@#$%^&*-_=+";
@@ -88,7 +88,7 @@ public sealed class InstanceAccountService(IUserStore users, ISessionStore sessi
         return host.Length > 0 && !s.Contains(' ');
     }
 
-    /// <summary>Creates an active user (Go: AdminCreateUser / SignUp, without a session).</summary>
+    /// <summary>Tạo người dùng đang hoạt động, không tạo phiên đăng nhập.</summary>
     public async Task<User> CreateUserAsync(string email, string? first, string? last, string password, CancellationToken ct)
     {
         if (!IsStrongPassword(password))

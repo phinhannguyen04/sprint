@@ -1,3 +1,4 @@
+using Devlane.Application.Common;
 using Devlane.Application.Notifications;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -11,7 +12,7 @@ public sealed class NotificationErrorsAttribute(string failure) : ApiErrorsAttri
     {
         var result = context.Exception switch
         {
-            NotifException { Code: NotifError.Forbidden } => Error(404, "Not found"),
+            ServiceException<NotifError> { Code: NotifError.Forbidden } => Error(404, "Not found"),
             _ => null,
         };
         if (result is null)

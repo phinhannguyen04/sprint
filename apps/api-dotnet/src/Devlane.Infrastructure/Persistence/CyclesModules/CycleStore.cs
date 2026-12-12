@@ -5,7 +5,7 @@ using Devlane.Domain.CyclesModules;
 
 namespace Devlane.Infrastructure.Persistence.CyclesModules;
 
-/// <summary>Port of store.CycleStore.</summary>
+/// <summary>Truy cập dữ liệu cycle.</summary>
 public sealed class CycleStore(IDbConnectionFactory db) : ICycleStore
 {
     private const string Cols = @"id, name, description, start_date, end_date, status, project_id, workspace_id, created_at, updated_at, created_by_id,

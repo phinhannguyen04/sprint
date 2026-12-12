@@ -1,9 +1,8 @@
 namespace Devlane.Application.Common.Interfaces;
 
 /// <summary>
-/// Optional: the Attachments feature registers one of these so GET /api/files/attachments/... can authorize the caller
-/// (Go AttachmentService.AuthorizeDownload). Return false for "not found or forbidden" (-> 404). If none is registered,
-/// attachment paths answer 503 exactly like Go with a nil service.
+/// Tuỳ chọn: tính năng tệp đính kèm đăng ký một bản để GET /api/files/attachments/... kiểm tra quyền người gọi.
+/// Trả false khi không tìm thấy hoặc không có quyền (404). Không đăng ký thì các đường dẫn đính kèm trả 503.
 /// </summary>
 public interface IAttachmentDownloadAuthorizer
 {

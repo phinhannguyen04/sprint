@@ -1,3 +1,4 @@
+using Devlane.Application.Common;
 using Devlane.Application.Realtime;
 using Devlane.Application.Workspaces;
 using Devlane.Domain.Notifications;
@@ -5,8 +6,8 @@ using Devlane.Domain.Notifications;
 namespace Devlane.Application.Notifications;
 
 /// <summary>
-/// Port of the read side of service.NotificationService, plus <see cref="EmitAsync"/> for other features to create inbox rows
-/// (preference-gated, pushes a realtime "notification" event).
+/// Đọc và cập nhật hộp thông báo; tính năng khác tạo thông báo qua <see cref="EmitAsync"/>
+/// (lọc theo tuỳ chọn, đẩy sự kiện realtime "notification").
 /// </summary>
 public sealed class NotificationService(INotificationStore ns, INotifPrefStore prefs, WorkspaceService wss, IRealtimeHub hub)
 {
@@ -21,9 +22,9 @@ public sealed class NotificationService(INotificationStore ns, INotifPrefStore p
         {
             return (await wss.GetWithRoleAsync(slug, userId, ct)).Workspace.Id;
         }
-        catch (WorkspaceException)
+        catch (ServiceException<WsError>)
         {
-            throw new NotifException(NotifError.Forbidden);
+            throw new ServiceException<NotifError>(NotifError.Forbidden);
         }
     }
 
@@ -39,13 +40,13 @@ public sealed class NotificationService(INotificationStore ns, INotifPrefStore p
     public async Task MarkAllReadAsync(string slug, Guid userId, CancellationToken ct) =>
         await ns.MarkAllReadAsync(userId, await WorkspaceIdAsync(slug, userId, ct), ct);
 
-    /// <summary>Loads the notification and verifies the caller is its receiver. Missing row => plain exception (Go: 500).</summary>
+    /// <summary>Tải thông báo và kiểm tra người gọi là người nhận. Không có dòng nào thì ném exception thường (500).</summary>
     private async Task OwnedAsync(Guid id, Guid userId, CancellationToken ct)
     {
         var n = await ns.GetByIdAsync(id, ct) ?? throw new InvalidOperationException("notification not found");
         if (n.ReceiverId != userId)
         {
-            throw new NotifException(NotifError.Forbidden);
+            throw new ServiceException<NotifError>(NotifError.Forbidden);
         }
     }
 
@@ -85,7 +86,7 @@ public sealed class NotificationService(INotificationStore ns, INotifPrefStore p
     {
         if (until <= DateTime.UtcNow)
         {
-            throw new NotifException(NotifError.InvalidSnooze);
+            throw new ServiceException<NotifError>(NotifError.InvalidSnooze);
         }
         await OwnedAsync(id, u, ct);
         await ns.SnoozeAsync(id, u, until, ct);

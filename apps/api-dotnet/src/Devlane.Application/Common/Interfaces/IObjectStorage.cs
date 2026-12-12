@@ -11,7 +11,7 @@ public interface IObjectStorage
     Task<StoredObject?> GetAsync(string objectName, CancellationToken ct = default);
     /// <summary>Xoá một đối tượng khỏi kho lưu trữ file.</summary>
     Task DeleteAsync(string objectName, CancellationToken ct = default);
-    /// <summary>Browser-direct upload: presigned PUT URL (Go uses a POST policy; S3 SDK presigns PUT).</summary>
+    /// <summary>Trình duyệt tải thẳng lên kho bằng presigned PUT URL.</summary>
     string PresignedPutUrl(string objectName, string contentType, TimeSpan expiry);
     /// <summary>Trả về URL công khai của một đối tượng.</summary>
     string PublicUrl(string objectName);

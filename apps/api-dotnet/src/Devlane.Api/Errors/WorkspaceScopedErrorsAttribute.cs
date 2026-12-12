@@ -1,3 +1,4 @@
+using Devlane.Application.Common;
 using Devlane.Application.Workspaces;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -11,7 +12,7 @@ public sealed class WorkspaceScopedErrorsAttribute(string failure) : ApiErrorsAt
     {
         var result = context.Exception switch
         {
-            WorkspaceException { Code: WsError.NotFound or WsError.Forbidden } => Error(404, "Workspace not found"),
+            ServiceException<WsError> { Code: WsError.NotFound or WsError.Forbidden } => Error(404, "Workspace not found"),
             _ => null,
         };
         if (result is null)
