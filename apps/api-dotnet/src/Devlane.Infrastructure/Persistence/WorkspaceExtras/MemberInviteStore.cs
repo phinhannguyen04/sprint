@@ -11,6 +11,7 @@ public sealed class MemberInviteStore(IDbConnectionFactory db) : IMemberInviteSt
     private const string InviteCols = @"id, workspace_id, email, accepted, token, message, responded_at, role, created_at, updated_at,
         created_by_id, updated_by_id";
 
+    /// <inheritdoc />
     public async Task<Workspace?> GetWorkspaceByIdAsync(Guid id, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -19,6 +20,7 @@ public sealed class MemberInviteStore(IDbConnectionFactory db) : IMemberInviteSt
                      timezone, background_color FROM workspaces WHERE id = :id AND deleted_at IS NULL", new { id = id.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task<MemberRow?> GetMemberByPkAsync(Guid id, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -26,6 +28,7 @@ public sealed class MemberInviteStore(IDbConnectionFactory db) : IMemberInviteSt
             $"SELECT {MemberCols} FROM workspace_members WHERE id = :id AND deleted_at IS NULL", new { id = id.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task<DateTime> UpdateMemberRoleAsync(Guid id, short role, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -35,6 +38,7 @@ public sealed class MemberInviteStore(IDbConnectionFactory db) : IMemberInviteSt
         return now;
     }
 
+    /// <inheritdoc />
     public async Task SoftDeleteMemberAsync(Guid workspaceId, Guid memberId, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -43,6 +47,7 @@ public sealed class MemberInviteStore(IDbConnectionFactory db) : IMemberInviteSt
             new { now = DateTime.UtcNow, w = workspaceId.ToString(), m = memberId.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task CreateInviteAsync(WorkspaceInvite inv, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -51,9 +56,11 @@ public sealed class MemberInviteStore(IDbConnectionFactory db) : IMemberInviteSt
               VALUES (:id, :w, :email, 0, :token, :role, :cb)",
             new { id = inv.Id.ToString(), w = inv.WorkspaceId.ToString(), email = inv.Email, token = inv.Token, role = (int)inv.Role, cb = inv.CreatedById?.ToString() });
         var fresh = await c.QuerySingleAsync<WorkspaceInvite>($"SELECT {InviteCols} FROM workspace_member_invites WHERE id = :id", new { id = inv.Id.ToString() });
-        inv.CreatedAt = fresh.CreatedAt; inv.UpdatedAt = fresh.UpdatedAt;
+        inv.CreatedAt = fresh.CreatedAt;
+        inv.UpdatedAt = fresh.UpdatedAt;
     }
 
+    /// <inheritdoc />
     public async Task<WorkspaceInvite?> GetInviteByIdAsync(Guid id, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -61,6 +68,7 @@ public sealed class MemberInviteStore(IDbConnectionFactory db) : IMemberInviteSt
             $"SELECT {InviteCols} FROM workspace_member_invites WHERE id = :id AND deleted_at IS NULL", new { id = id.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task<WorkspaceInvite?> GetInviteByTokenAsync(string token, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -68,6 +76,7 @@ public sealed class MemberInviteStore(IDbConnectionFactory db) : IMemberInviteSt
             $"SELECT {InviteCols} FROM workspace_member_invites WHERE token = :t AND deleted_at IS NULL AND accepted = 0", new { t = token });
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<WorkspaceInvite>> ListInvitesAsync(Guid workspaceId, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -76,6 +85,7 @@ public sealed class MemberInviteStore(IDbConnectionFactory db) : IMemberInviteSt
             new { w = workspaceId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<WorkspaceInvite>> ListPendingByEmailAsync(string email, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -84,6 +94,7 @@ public sealed class MemberInviteStore(IDbConnectionFactory db) : IMemberInviteSt
             new { e = email })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task SoftDeleteInviteAsync(Guid id, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -102,11 +113,15 @@ public sealed class MemberInviteStore(IDbConnectionFactory db) : IMemberInviteSt
         var existing = await c.ExecuteScalarAsync<string?>(
             "SELECT id FROM workspace_members WHERE workspace_id = :w AND member_id = :m", new { w = workspaceId.ToString(), m = userId.ToString() }, tx);
         if (existing is not null)
+        {
             await c.ExecuteAsync("UPDATE workspace_members SET deleted_at = NULL, role = :role, updated_at = :now WHERE id = :id",
                 new { role = (int)inv.Role, now, id = existing }, tx);
+        }
         else
+        {
             await c.ExecuteAsync("INSERT INTO workspace_members (id, workspace_id, member_id, role) VALUES (:id, :w, :m, :role)",
                 new { id = Guid.NewGuid().ToString(), w = workspaceId.ToString(), m = userId.ToString(), role = (int)inv.Role }, tx);
+        }
         tx.Commit();
         inv.Accepted = true;
     }

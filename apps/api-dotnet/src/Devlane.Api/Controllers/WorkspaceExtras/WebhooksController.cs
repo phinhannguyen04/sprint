@@ -17,16 +17,21 @@ public sealed class WebhooksController(
     WebhookService webhookService
 ) : WorkspaceExtrasControllerBase
 {
+    /// <summary>API: liệt kê webhook.</summary>
     [HttpGet("api/workspaces/{slug}/webhooks/")]
     public Task<IResult> ListWebhooks([FromRoute] string slug) =>
         Run(async () =>
         Results.Ok((await webhookService.ListAsync(slug, HttpContext.Me().Id, HttpContext.RequestAborted)).Select(w => w.ToJson())), "Webhook request failed", HookMap);
 
+    /// <summary>API: tạo webhook.</summary>
     [HttpPost("api/workspaces/{slug}/webhooks/")]
     public async Task<IResult> CreateWebhook([FromRoute] string slug)
     {
         var b = await Body<HookBody>(HttpContext);
-        if (b is null) return Invalid("invalid body");
+        if (b is null)
+        {
+            return Invalid("invalid body");
+        }
         return await Run(async () =>
         {
             var w = await webhookService.CreateAsync(slug, HttpContext.Me().Id, b.ToInput(), HttpContext.RequestAborted);
@@ -50,30 +55,49 @@ public sealed class WebhooksController(
         }, "Webhook request failed", HookMap);
     }
 
+    /// <summary>API: cập nhật webhook.</summary>
     [HttpPatch("api/workspaces/{slug}/webhooks/{webhookId}/")]
     public async Task<IResult> UpdateWebhook(
         [FromRoute] string slug,
         [FromRoute] string webhookId
     )
     {
-        if (!Guid.TryParse(webhookId, out var id)) return Er(400, "Invalid webhook ID");
+        if (!Guid.TryParse(webhookId, out var id))
+        {
+            return Er(400, "Invalid webhook ID");
+        }
         var b = await Body<HookBody>(HttpContext);
-        if (b is null) return Invalid("invalid body");
+        if (b is null)
+        {
+            return Invalid("invalid body");
+        }
         return await Run(async () => Results.Ok((await webhookService.UpdateAsync(slug, HttpContext.Me().Id, id, b.ToInput(), HttpContext.RequestAborted)).ToJson()),
             "Webhook request failed", HookMap);
     }
 
+    /// <summary>API: xoá webhook.</summary>
     [HttpDelete("api/workspaces/{slug}/webhooks/{webhookId}/")]
     public Task<IResult> DeleteWebhook([FromRoute] string slug, [FromRoute] string webhookId)
     {
-        if (!Guid.TryParse(webhookId, out var id)) return Fr(Er(400, "Invalid webhook ID"));
-        return Run(async () => { await webhookService.DeleteAsync(slug, HttpContext.Me().Id, id, HttpContext.RequestAborted); return Results.NoContent(); }, "Webhook request failed", HookMap);
+        if (!Guid.TryParse(webhookId, out var id))
+        {
+            return Fr(Er(400, "Invalid webhook ID"));
+        }
+        return Run(async () =>
+{
+    await webhookService.DeleteAsync(slug, HttpContext.Me().Id, id, HttpContext.RequestAborted);
+    return Results.NoContent();
+}, "Webhook request failed", HookMap);
     }
 
+    /// <summary>API: liệt kê nhật ký webhook.</summary>
     [HttpGet("api/workspaces/{slug}/webhooks/{webhookId}/logs/")]
     public Task<IResult> ListLogs([FromRoute] string slug, [FromRoute] string webhookId)
     {
-        if (!Guid.TryParse(webhookId, out var id)) return Fr(Er(400, "Invalid webhook ID"));
+        if (!Guid.TryParse(webhookId, out var id))
+        {
+            return Fr(Er(400, "Invalid webhook ID"));
+        }
         return Run(async () => Results.Ok((await webhookService.ListLogsAsync(slug, HttpContext.Me().Id, id, HttpContext.RequestAborted)).Select(l => l.ToJson())),
             "Webhook request failed", HookMap);
     }

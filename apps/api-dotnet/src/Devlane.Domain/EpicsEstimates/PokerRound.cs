@@ -18,6 +18,7 @@ public sealed class PokerRound
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
+    /// <summary>Chuyển vòng poker thành object JSON để trả về client.</summary>
     public Dictionary<string, object?> ToJson()
     {
         var d = new Dictionary<string, object?>
@@ -29,7 +30,10 @@ public sealed class PokerRound
             ["status"] = Status,
             ["started_by_id"] = StartedById,
         };
-        if (FinalValue is not null) d["final_value"] = FinalValue;
+        if (FinalValue is not null)
+        {
+            d["final_value"] = FinalValue;
+        }
         EpicJson.Put(d, "final_estimate_point_id", FinalEstimatePointId);
         EpicJson.Put(d, "revealed_at", RevealedAt);
         EpicJson.Put(d, "finalized_at", FinalizedAt);

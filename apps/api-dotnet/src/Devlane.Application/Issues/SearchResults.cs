@@ -10,6 +10,7 @@ public sealed class SearchResults
     public List<SearchHit> Page { get; } = [];
     public List<SearchHit> Project { get; } = [];
 
+    /// <summary>Chuyển toàn bộ kết quả tìm kiếm thành object JSON theo nhóm.</summary>
     public Dictionary<string, object?> ToJson() => new()
     {
         ["issue"] = Issue.Select(h => h.ToJson()).ToList(),

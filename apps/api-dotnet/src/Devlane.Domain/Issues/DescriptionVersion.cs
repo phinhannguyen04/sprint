@@ -11,6 +11,7 @@ public sealed class DescriptionVersion
     public Guid? OwnedById { get; set; }
     public DateTime CreatedAt { get; set; }
 
+    /// <summary>Chuyển phiên bản mô tả thành object JSON để trả về client.</summary>
     public Dictionary<string, object?> ToJson()
     {
         var d = new Dictionary<string, object?> { ["id"] = Id, ["issue_id"] = IssueId, ["description_html"] = DescriptionHtml ?? "" };

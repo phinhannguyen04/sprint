@@ -9,6 +9,7 @@ public sealed class LabelStore(IDbConnectionFactory db) : ILabelStore
 {
     private const string Cols = "id, name, description, project_id, workspace_id, parent_id, color, sort_order, created_at, updated_at";
 
+    /// <inheritdoc />
     public async Task CreateAsync(ProjectLabel l, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -30,12 +31,14 @@ public sealed class LabelStore(IDbConnectionFactory db) : ILabelStore
             });
     }
 
+    /// <inheritdoc />
     public async Task<ProjectLabel?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
         return await c.QuerySingleOrDefaultAsync<ProjectLabel>($"SELECT {Cols} FROM labels WHERE id = :id AND deleted_at IS NULL", new { id = id.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<ProjectLabel>> ListByProjectAsync(Guid projectId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -44,6 +47,7 @@ public sealed class LabelStore(IDbConnectionFactory db) : ILabelStore
             new { pid = projectId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<ProjectLabel>> ListByWorkspaceAsync(Guid workspaceId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -52,6 +56,7 @@ public sealed class LabelStore(IDbConnectionFactory db) : ILabelStore
             new { ws = workspaceId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task UpdateAsync(ProjectLabel l, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -73,6 +78,7 @@ public sealed class LabelStore(IDbConnectionFactory db) : ILabelStore
             });
     }
 
+    /// <inheritdoc />
     public async Task SoftDeleteAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);

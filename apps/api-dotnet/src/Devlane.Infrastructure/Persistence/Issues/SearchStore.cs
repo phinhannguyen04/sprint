@@ -7,23 +7,35 @@ namespace Devlane.Infrastructure.Persistence.Issues;
 /// <summary>Port of store.SearchStore. Groups whose tables belong to other features are skipped when the table is missing.</summary>
 public sealed class SearchStore(IDbConnectionFactory db, ILogger<ISearchStore> log) : ISearchStore
 {
+    /// <summary>Tạo mẫu LIKE đã escape từ từ khoá tìm kiếm.</summary>
     private static string LikePattern(string q) => "%" + q.ToLowerInvariant().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
 
+    /// <summary>Tạo điều kiện giới hạn project người dùng được thấy.</summary>
     private static string Vis(string alias, bool seeAll) => seeAll ? "" :
         $" AND ({alias}.network = 2 OR {alias}.id IN (SELECT pm.project_id FROM project_members pm WHERE pm.member_id = :vusr AND pm.deleted_at IS NULL))";
 
+    /// <inheritdoc />
     public async Task<SearchResults> SearchAsync(Guid workspaceId, string query, Guid? projectId, int limit, Guid userId, bool seeAll, CancellationToken ct = default)
     {
         var res = new SearchResults();
         var pat = LikePattern(query);
         using var c = await db.OpenAsync(ct);
         var all = new Dictionary<string, string> { ["ws"] = workspaceId.ToString(), ["pat"] = pat, ["vusr"] = userId.ToString() };
-        if (projectId is not null) all["pid"] = projectId.Value.ToString();
+        if (projectId is not null)
+        {
+            all["pid"] = projectId.Value.ToString();
+        }
         // ODP.NET (BindByName) rejects bind parameters that the statement does not reference, so only pass the ones present.
         Task<IEnumerable<SearchHit>> Run(string sql)
         {
             var p = new DynamicParameters();
-            foreach (var (k, v) in all) if (sql.Contains(":" + k)) p.Add(k, v);
+            foreach (var (k, v) in all)
+            {
+                if (sql.Contains(":" + k))
+                {
+                    p.Add(k, v);
+                }
+            }
             return c.QueryAsync<SearchHit>(sql, p);
         }
         var pj = projectId is null ? "" : " AND {0}.project_id = :pid";
@@ -57,7 +69,10 @@ public sealed class SearchStore(IDbConnectionFactory db, ILogger<ISearchStore> l
         await Named("cycles", true, res.Cycle);
         await Named("modules", false, res.Module);
         await Named("views", false, res.View);
-        if (projectId is not null) return res;
+        if (projectId is not null)
+        {
+            return res;
+        }
 
         try
         {
@@ -72,7 +87,10 @@ public sealed class SearchStore(IDbConnectionFactory db, ILogger<ISearchStore> l
                        AND (pg.access_level = 0 OR pg.owned_by_id = :vusr)
                    ) WHERE rn = 1 ORDER BY name ASC FETCH FIRST {limit} ROWS ONLY"));
         }
-        catch (OracleException e) when (e.Number is 942 or 904) { log.LogDebug("search: skipping pages: {Error}", e.Message); }
+        catch (OracleException e) when (e.Number is 942 or 904)
+        {
+            log.LogDebug("search: skipping pages: {Error}", e.Message);
+        }
 
         res.Project.AddRange(await Run(
             $@"SELECT p.id, p.name, p.id AS project_id, p.identifier AS project_identifier FROM projects p

@@ -29,14 +29,26 @@ public sealed class WorkspaceIntegrationRow
         IntegrationJson.Put(d, "api_token_id", ApiTokenId);
         IntegrationJson.PutObj(d, "metadata", IntegrationJson.Obj(Metadata));
         var cfg = IntegrationJson.Obj(Config);
-        if (cfg is not null) { cfg.Remove("bot_token"); IntegrationJson.PutObj(d, "config", cfg); }
-        if (InstallationId is not null) d["installation_id"] = InstallationId;
+        if (cfg is not null)
+        {
+            cfg.Remove("bot_token");
+            IntegrationJson.PutObj(d, "config", cfg);
+        }
+        if (InstallationId is not null)
+        {
+            d["installation_id"] = InstallationId;
+        }
         IntegrationJson.Put(d, "account_login", AccountLogin);
         IntegrationJson.Put(d, "account_type", AccountType);
         IntegrationJson.Put(d, "account_avatar_url", AccountAvatarUrl);
-        if (SuspendedAt is not null) d["suspended_at"] = IntegrationJson.U(SuspendedAt);
-        d["created_at"] = IntegrationJson.U(CreatedAt); d["updated_at"] = IntegrationJson.U(UpdatedAt);
-        IntegrationJson.Put(d, "created_by_id", CreatedById); IntegrationJson.Put(d, "updated_by_id", UpdatedById);
+        if (SuspendedAt is not null)
+        {
+            d["suspended_at"] = IntegrationJson.U(SuspendedAt);
+        }
+        d["created_at"] = IntegrationJson.U(CreatedAt);
+        d["updated_at"] = IntegrationJson.U(UpdatedAt);
+        IntegrationJson.Put(d, "created_by_id", CreatedById);
+        IntegrationJson.Put(d, "updated_by_id", UpdatedById);
         IntegrationJson.Put(d, "provider", Provider);
         return d;
     }

@@ -15,6 +15,7 @@ public sealed class FavoriteStore(IDbConnectionFactory db) : IFavoriteStore
     private const string Cols = @"id, name, type, entity_type, entity_identifier, is_folder, parent_id, sort_order, workspace_id, project_id, user_id,
         created_at, updated_at, created_by_id, updated_by_id";
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Guid>> ListEntityIdsByUserAsync(Guid userId, string entityType, Guid? workspaceId = null, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -23,8 +24,10 @@ public sealed class FavoriteStore(IDbConnectionFactory db) : IFavoriteStore
             new { usr = userId.ToString(), et = entityType, ws = workspaceId?.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public Task<IReadOnlyList<Guid>> ListProjectIdsByUserAsync(Guid userId, CancellationToken ct = default) => ListEntityIdsByUserAsync(userId, FavoriteTypes.TypeProject, null, ct);
 
+    /// <inheritdoc />
     public async Task<bool> IsFavoritedAsync(Guid userId, string entityType, Guid entityId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -33,6 +36,7 @@ public sealed class FavoriteStore(IDbConnectionFactory db) : IFavoriteStore
             new { usr = userId.ToString(), et = entityType, eid = entityId.ToString() }) > 0;
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<UserFavorite>> ListByUserAndWorkspaceAsync(Guid userId, Guid workspaceId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -41,6 +45,7 @@ public sealed class FavoriteStore(IDbConnectionFactory db) : IFavoriteStore
             new { usr = userId.ToString(), ws = workspaceId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<UserFavorite?> GetOwnedByIdAsync(Guid userId, Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -52,7 +57,10 @@ public sealed class FavoriteStore(IDbConnectionFactory db) : IFavoriteStore
     public async Task<UserFavorite> AddEntityAsync(UserFavorite f, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
-        if (f.Id == Guid.Empty) f.Id = Guid.NewGuid();
+        if (f.Id == Guid.Empty)
+        {
+            f.Id = Guid.NewGuid();
+        }
         var now = DateTime.UtcNow;
         try
         {
@@ -84,6 +92,7 @@ public sealed class FavoriteStore(IDbConnectionFactory db) : IFavoriteStore
             new { usr = f.UserId.ToString(), et = f.EntityType, eid = f.EntityIdentifier.ToString() });
     }
 
+    /// <inheritdoc />
     public Task<UserFavorite> AddProjectAsync(Guid userId, Guid workspaceId, Guid projectId, CancellationToken ct = default) =>
         AddEntityAsync(new UserFavorite
         {
@@ -96,12 +105,17 @@ public sealed class FavoriteStore(IDbConnectionFactory db) : IFavoriteStore
             UserId = userId,
         }, ct);
 
+    /// <inheritdoc />
     public Task<UserFavorite> CreateFolderAsync(UserFavorite f, CancellationToken ct = default)
     {
-        f.IsFolder = true; f.EntityType = FavoriteTypes.TypeFolder; f.Type = FavoriteTypes.TypeFolder; f.EntityIdentifier = Guid.NewGuid();
+        f.IsFolder = true;
+        f.EntityType = FavoriteTypes.TypeFolder;
+        f.Type = FavoriteTypes.TypeFolder;
+        f.EntityIdentifier = Guid.NewGuid();
         return AddEntityAsync(f, ct);
     }
 
+    /// <inheritdoc />
     public async Task RemoveEntityAsync(Guid userId, string entityType, Guid entityId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -109,6 +123,7 @@ public sealed class FavoriteStore(IDbConnectionFactory db) : IFavoriteStore
             new { usr = userId.ToString(), et = entityType, eid = entityId.ToString() });
     }
 
+    /// <inheritdoc />
     public Task RemoveProjectAsync(Guid userId, Guid projectId, CancellationToken ct = default) => RemoveEntityAsync(userId, FavoriteTypes.TypeProject, projectId, ct);
 
     private static readonly Dictionary<string, string> UpdCols = new() { ["name"] = "name", ["parent_id"] = "parent_id", ["sort_order"] = "sort_order" };
@@ -116,13 +131,23 @@ public sealed class FavoriteStore(IDbConnectionFactory db) : IFavoriteStore
     /// <summary>Writes the given columns (name / parent_id / sort_order) for the user's favorite.</summary>
     public async Task UpdateOwnedAsync(Guid userId, Guid id, Dictionary<string, object?> fields, CancellationToken ct = default)
     {
-        if (fields.Count == 0) return;
+        if (fields.Count == 0)
+        {
+            return;
+        }
         using var c = await db.OpenAsync(ct);
         var p = new DynamicParameters();
         var sets = new List<string>();
         var i = 0;
-        foreach (var (k, v) in fields) { var pn = "p" + i++; sets.Add($"{UpdCols[k]} = :{pn}"); p.Add(pn, v); }
-        p.Add("now", DateTime.UtcNow); p.Add("id", id.ToString()); p.Add("usr", userId.ToString());
+        foreach (var (k, v) in fields)
+        {
+            var pn = "p" + i++;
+            sets.Add($"{UpdCols[k]} = :{pn}");
+            p.Add(pn, v);
+        }
+        p.Add("now", DateTime.UtcNow);
+        p.Add("id", id.ToString());
+        p.Add("usr", userId.ToString());
         await c.ExecuteAsync($"UPDATE user_favorites SET {string.Join(", ", sets)}, updated_at = :now WHERE id = :id AND user_id = :usr", p);
     }
 

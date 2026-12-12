@@ -10,6 +10,7 @@ namespace Devlane.Infrastructure.Persistence;
 /// </summary>
 public sealed class ClobParam(string? value) : SqlMapper.ICustomQueryParameter
 {
+    /// <summary>Thêm tham số kiểu CLOB vào lệnh Oracle.</summary>
     public void AddParameter(IDbCommand command, string name)
     {
         var p = new OracleParameter(name, OracleDbType.Clob) { Value = string.IsNullOrEmpty(value) ? DBNull.Value : value };

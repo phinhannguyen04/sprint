@@ -20,6 +20,7 @@ public sealed class GithubRepositorySyncRow
     public Guid? CreatedById { get; set; }
     public Guid? UpdatedById { get; set; }
 
+    /// <summary>Chuyển cấu hình đồng bộ repository thành object JSON để trả về client.</summary>
     public Dictionary<string, object?> ToJson()
     {
         var d = new Dictionary<string, object?>
@@ -30,10 +31,16 @@ public sealed class GithubRepositorySyncRow
             ["workspace_integration_id"] = WorkspaceIntegrationId,
         };
         IntegrationJson.Put(d, "label_id", LabelId);
-        d["project_id"] = ProjectId; d["workspace_id"] = WorkspaceId; d["auto_link"] = AutoLink; d["auto_close_on_merge"] = AutoCloseOnMerge;
-        IntegrationJson.Put(d, "in_progress_state_id", InProgressStateId); IntegrationJson.Put(d, "done_state_id", DoneStateId);
-        d["created_at"] = IntegrationJson.U(CreatedAt); d["updated_at"] = IntegrationJson.U(UpdatedAt);
-        IntegrationJson.Put(d, "created_by_id", CreatedById); IntegrationJson.Put(d, "updated_by_id", UpdatedById);
+        d["project_id"] = ProjectId;
+        d["workspace_id"] = WorkspaceId;
+        d["auto_link"] = AutoLink;
+        d["auto_close_on_merge"] = AutoCloseOnMerge;
+        IntegrationJson.Put(d, "in_progress_state_id", InProgressStateId);
+        IntegrationJson.Put(d, "done_state_id", DoneStateId);
+        d["created_at"] = IntegrationJson.U(CreatedAt);
+        d["updated_at"] = IntegrationJson.U(UpdatedAt);
+        IntegrationJson.Put(d, "created_by_id", CreatedById);
+        IntegrationJson.Put(d, "updated_by_id", UpdatedById);
         return d;
     }
 }

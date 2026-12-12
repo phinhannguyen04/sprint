@@ -37,7 +37,16 @@ public sealed class EpicIssue
         var d = new Dictionary<string, object?> { ["id"] = Id, ["name"] = Name };
         if (!string.IsNullOrWhiteSpace(Description))
         {
-            try { var n = JsonNode.Parse(Description); if (n is JsonObject o && o.Count > 0) d["description"] = n; } catch (Exception) { /* ignore */ }
+            try
+            {
+                var n = JsonNode.Parse(Description);
+                if (n is JsonObject o && o.Count > 0)
+                {
+                    d["description"] = n;
+                }
+
+            }
+            catch (Exception) { /* ignore */ }
         }
         EpicJson.Put(d, "description_html", DescriptionHtml);
         EpicJson.Put(d, "priority", Priority);
@@ -48,8 +57,14 @@ public sealed class EpicIssue
         d["workspace_id"] = WorkspaceId;
         EpicJson.Put(d, "state_id", StateId);
         EpicJson.Put(d, "parent_id", ParentId);
-        if (AssigneeIds.Count > 0) d["assignee_ids"] = AssigneeIds;
-        if (LabelIds.Count > 0) d["label_ids"] = LabelIds;
+        if (AssigneeIds.Count > 0)
+        {
+            d["assignee_ids"] = AssigneeIds;
+        }
+        if (LabelIds.Count > 0)
+        {
+            d["label_ids"] = LabelIds;
+        }
         d["created_at"] = EpicJson.U(CreatedAt);
         d["updated_at"] = EpicJson.U(UpdatedAt);
         EpicJson.Put(d, "created_by_id", CreatedById);

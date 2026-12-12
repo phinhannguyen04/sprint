@@ -15,6 +15,7 @@ public sealed class IssueLink
     public Guid? CreatedById { get; set; }
     public Guid? UpdatedById { get; set; }
 
+    /// <summary>Chuyển liên kết issue thành object JSON để trả về client.</summary>
     public Dictionary<string, object?> ToJson()
     {
         var d = new Dictionary<string, object?>

@@ -24,6 +24,7 @@ public sealed class IntakeRow
     public Guid? CreatedById { get; set; }
     public Guid? UpdatedById { get; set; }
 
+    /// <summary>Chuyển mục intake thành object JSON để trả về client.</summary>
     public Dictionary<string, object?> ToJson()
     {
         var d = new Dictionary<string, object?> { ["id"] = Id, ["intake_id"] = IntakeId, ["issue_id"] = IssueId, ["status"] = Status };
@@ -35,7 +36,16 @@ public sealed class IntakeRow
         EpicJson.Put(d, "external_id", ExternalId);
         if (!string.IsNullOrWhiteSpace(Extra))
         {
-            try { var n = JsonNode.Parse(Extra); if (n is JsonObject o && o.Count > 0) d["extra"] = n; } catch (Exception) { /* ignore */ }
+            try
+            {
+                var n = JsonNode.Parse(Extra);
+                if (n is JsonObject o && o.Count > 0)
+                {
+                    d["extra"] = n;
+                }
+
+            }
+            catch (Exception) { /* ignore */ }
         }
         d["project_id"] = ProjectId;
         d["workspace_id"] = WorkspaceId;

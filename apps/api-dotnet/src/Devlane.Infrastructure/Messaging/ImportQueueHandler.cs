@@ -9,10 +9,14 @@ public sealed class ImportQueueHandler(IServiceProvider sp) : IQueueHandler
 {
     public string Queue => Queues.Imports;
 
+    /// <inheritdoc />
     public async Task HandleAsync(byte[] body, CancellationToken ct)
     {
         using var doc = JsonDocument.Parse(body);
-        if (doc.RootElement.GetProperty("type").GetString() != Queues.TaskImportRun) return;
+        if (doc.RootElement.GetProperty("type").GetString() != Queues.TaskImportRun)
+        {
+            return;
+        }
         var p = doc.RootElement.GetProperty("payload").Deserialize<ImportPayload>()!;
         await sp.GetRequiredService<ImporterService>().RunAsync(p.ImporterId, ct);
     }

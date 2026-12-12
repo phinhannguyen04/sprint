@@ -18,6 +18,7 @@ public sealed class SlackChannelLinkRow
     public Guid? CreatedById { get; set; }
     public Guid? UpdatedById { get; set; }
 
+    /// <summary>Chuyển liên kết kênh Slack thành object JSON để trả về client.</summary>
     public Dictionary<string, object?> ToJson()
     {
         var d = new Dictionary<string, object?>
@@ -33,7 +34,8 @@ public sealed class SlackChannelLinkRow
             ["created_at"] = IntegrationJson.U(CreatedAt),
             ["updated_at"] = IntegrationJson.U(UpdatedAt),
         };
-        IntegrationJson.Put(d, "created_by_id", CreatedById); IntegrationJson.Put(d, "updated_by_id", UpdatedById);
+        IntegrationJson.Put(d, "created_by_id", CreatedById);
+        IntegrationJson.Put(d, "updated_by_id", UpdatedById);
         return d;
     }
 }

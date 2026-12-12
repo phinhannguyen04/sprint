@@ -11,22 +11,37 @@ public sealed class AnalyticsStore(IDbConnectionFactory db) : IAnalyticsStore
     /// <summary>Scope: all non-deleted issues of a workspace (optionally limited to one project), with project visibility applied.</summary>
     private sealed record Scope(string From, string Where, DynamicParameters Args);
 
+    /// <summary>Dựng điều kiện WHERE và tham số theo phạm vi và quyền xem.</summary>
     private static Scope MakeScope(Guid workspaceId, Guid? projectId, Guid userId, bool seeAll)
     {
         var a = new DynamicParameters();
         a.Add("ws", workspaceId.ToString());
         var where = "i.workspace_id = :ws AND i.deleted_at IS NULL AND p.deleted_at IS NULL";
-        if (projectId is not null) { where += " AND i.project_id = :proj"; a.Add("proj", projectId.Value.ToString()); }
+        if (projectId is not null)
+        {
+            where += " AND i.project_id = :proj";
+            a.Add("proj", projectId.Value.ToString());
+        }
         if (!seeAll)
         {
             where += " AND (p.network = :pub OR p.id IN (SELECT pm.project_id FROM project_members pm WHERE pm.member_id = :usr AND pm.deleted_at IS NULL))";
-            a.Add("pub", (int)ProjectNetwork.Public); a.Add("usr", userId.ToString());
+            a.Add("pub", (int)ProjectNetwork.Public);
+            a.Add("usr", userId.ToString());
         }
         return new Scope("issues i JOIN projects p ON i.project_id = p.id", where, a);
     }
 
-    private static void Fill(Dictionary<string, long> d, IEnumerable<NameCount> rows) { foreach (var r in rows) d[r.Name ?? ""] = r.Cnt; }
+    /// <summary>Đổ kết quả đếm theo nhóm vào dictionary.</summary>
+    private static void Fill(Dictionary<string, long> d, IEnumerable<NameCount> rows)
+    {
+        foreach (var r in rows)
+        {
+            d[r.Name ?? ""] = r.Cnt;
+        }
 
+    }
+
+    /// <inheritdoc />
     public async Task<AnalyticsResult> GetAsync(Guid workspaceId, Guid? projectId, Guid userId, bool seeAll, CancellationToken ct)
     {
         var s = MakeScope(workspaceId, projectId, userId, seeAll);
@@ -64,10 +79,13 @@ public sealed class AnalyticsStore(IDbConnectionFactory db) : IAnalyticsStore
                 $"SELECT TRUNC(i.created_at) AS d, COUNT(*) AS created, 0 AS resolved FROM {s.From} WHERE {s.Where} GROUP BY TRUNC(i.created_at) ORDER BY 1", s.Args);
         }
         foreach (var t in trend)
+        {
             res.Trend.Add(new Dictionary<string, object?> { ["date"] = t.D.ToString("yyyy-MM-dd") + "T00:00:00Z", ["created"] = t.Created, ["resolved"] = t.Resolved });
+        }
         return res;
     }
 
+    /// <inheritdoc />
     public async Task<List<ExportRow>> ExportAsync(Guid workspaceId, Guid? projectId, Guid userId, bool seeAll, CancellationToken ct)
     {
         var s = MakeScope(workspaceId, projectId, userId, seeAll);

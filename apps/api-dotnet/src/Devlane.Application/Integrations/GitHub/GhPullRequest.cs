@@ -18,5 +18,6 @@ public sealed class GhPullRequest
     [JsonPropertyName("head")] public GhBranch Head { get; set; } = new();
     [JsonPropertyName("base")] public GhBranch Base { get; set; } = new();
 
+    /// <summary>Suy ra trạng thái hiệu lực của pull request: merged, closed hoặc open.</summary>
     public string EffectiveState() => Merged ? "merged" : State == "closed" ? "closed" : "open";
 }

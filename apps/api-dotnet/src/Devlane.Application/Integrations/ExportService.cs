@@ -13,22 +13,42 @@ public sealed class ExportService(IImportExportStore store, WorkspaceService wss
 {
     private const int PageSize = 500;
 
+    /// <summary>Lấy workspace mà người dùng là thành viên, chuyển lỗi sang lỗi xuất dữ liệu.</summary>
     private async Task<Workspace> MemberAsync(string slug, Guid userId, CancellationToken ct)
     {
-        try { return (await wss.GetWithRoleAsync(slug, userId, ct)).Workspace; }
-        catch (WorkspaceException e) when (e.Code == WsError.NotFound) { throw new ExportException(ExpError.Workspace); }
-        catch (WorkspaceException) { throw new ExportException(ExpError.Forbidden); }
+        try
+        {
+            return (await wss.GetWithRoleAsync(slug, userId, ct)).Workspace;
+        }
+        catch (WorkspaceException e) when (e.Code == WsError.NotFound)
+        {
+            throw new ExportException(ExpError.Workspace);
+        }
+        catch (WorkspaceException)
+        {
+            throw new ExportException(ExpError.Forbidden);
+        }
     }
 
+    /// <summary>Xuất issue của các project được chọn ra file và lưu lịch sử xuất.</summary>
     public async Task<(string Filename, byte[] Data)> ExportIssuesAsync(string slug, Guid userId, IReadOnlyList<Guid> projectIds, string? name, CancellationToken ct)
     {
         var w = await MemberAsync(slug, userId, ct);
-        if (projectIds.Count == 0) throw new ExportException(ExpError.NoProjects);
+        if (projectIds.Count == 0)
+        {
+            throw new ExportException(ExpError.NoProjects);
+        }
         var projs = new List<Project>();
         foreach (var pid in projectIds)
         {
-            try { projs.Add((await projects.GetWithRoleAsync(slug, pid, userId, ct)).Project); }
-            catch (ProjectException) { throw new ExportException(ExpError.ProjectNotFound); }
+            try
+            {
+                projs.Add((await projects.GetWithRoleAsync(slug, pid, userId, ct)).Project);
+            }
+            catch (ProjectException)
+            {
+                throw new ExportException(ExpError.ProjectNotFound);
+            }
         }
         var data = await BuildWorkbookAsync(projs, ct);
         await store.CreateExporterAsync(new ExporterRow
@@ -45,6 +65,7 @@ public sealed class ExportService(IImportExportStore store, WorkspaceService wss
         return ("devlane-issues-export.xlsx", data);
     }
 
+    /// <summary>Liệt kê lịch sử xuất dữ liệu của workspace.</summary>
     public async Task<IReadOnlyList<ExporterRow>> ListHistoryAsync(string slug, Guid userId, CancellationToken ct)
     {
         var w = await MemberAsync(slug, userId, ct);
@@ -54,8 +75,10 @@ public sealed class ExportService(IImportExportStore store, WorkspaceService wss
     /// <summary>Guards a cell against formula injection: text starting with = + - @ tab or CR is prefixed with a quote.</summary>
     public static string Neutralize(string s) => s.Length > 0 && s[0] is '=' or '+' or '-' or '@' or '\t' or '\r' ? "'" + s : s;
 
+    /// <summary>Định dạng ngày theo yyyy-MM-dd, rỗng nếu không có.</summary>
     private static string Date(DateTime? d) => d is null ? "" : d.Value.ToString("yyyy-MM-dd");
 
+    /// <summary>Dựng file bảng tính chứa issue của các project.</summary>
     private async Task<byte[]> BuildWorkbookAsync(List<Project> projs, CancellationToken ct)
     {
         string[] headers = ["Project", "ID", "Title", "State", "Priority", "Start Date", "Due Date", "Created At"];
@@ -75,7 +98,10 @@ public sealed class ExportService(IImportExportStore store, WorkspaceService wss
                     ];
                     rows.Add(values.Select(Neutralize).ToArray());
                 }
-                if (batch.Count < PageSize) break;
+                if (batch.Count < PageSize)
+                {
+                    break;
+                }
             }
         }
         return spreadsheets.Write("Issues", headers, rows);

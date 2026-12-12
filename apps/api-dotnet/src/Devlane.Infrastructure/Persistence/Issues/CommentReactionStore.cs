@@ -7,6 +7,7 @@ namespace Devlane.Infrastructure.Persistence.Issues;
 
 public sealed class CommentReactionStore(IDbConnectionFactory db) : ICommentReactionStore
 {
+    /// <inheritdoc />
     public async Task<List<Reaction>> ListByCommentAsync(Guid commentId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -15,6 +16,7 @@ public sealed class CommentReactionStore(IDbConnectionFactory db) : ICommentReac
             new { id = commentId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<bool> AddAsync(Reaction r, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -27,9 +29,13 @@ public sealed class CommentReactionStore(IDbConnectionFactory db) : ICommentReac
                 new { id = r.Id.ToString(), cid = r.TargetId.ToString(), re = r.ReactionName, actor = r.ActorId.ToString(), pid = r.ProjectId.ToString(), ws = r.WorkspaceId.ToString(), now = r.CreatedAt });
             return true;
         }
-        catch (OracleException e) when (e.Number == 1) { return false; }
+        catch (OracleException e) when (e.Number == 1)
+        {
+            return false;
+        }
     }
 
+    /// <inheritdoc />
     public async Task RemoveAsync(Guid commentId, Guid actorId, string reaction, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);

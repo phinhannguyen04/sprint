@@ -7,6 +7,7 @@ namespace Devlane.Application.Integrations;
 /// <summary>Fires the "issue" webhook event (Go: IssueService.dispatchIssueWebhook) when the Issues feature raises IssueWebhookAsync.</summary>
 public sealed class IssueWebhookBridge(IWebhookPublisher publisher) : IIssueEvents
 {
+    /// <inheritdoc />
     public Task IssueWebhookAsync(Issue issue, string action, CancellationToken ct) =>
         publisher.DispatchAsync(issue.WorkspaceId, "issue", new Dictionary<string, object?>
         {

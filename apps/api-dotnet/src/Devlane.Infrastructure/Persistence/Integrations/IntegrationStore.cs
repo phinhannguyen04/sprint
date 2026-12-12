@@ -15,20 +15,24 @@ public sealed class IntegrationStore(IDbConnectionFactory db) : IIntegrationStor
         i.provider AS provider";
     private const string WiFrom = "FROM workspace_integrations wi INNER JOIN integrations i ON i.id = wi.integration_id";
 
+    /// <summary>Thay chuỗi JSON rỗng bằng object rỗng.</summary>
     private static string J(string? s) => string.IsNullOrWhiteSpace(s) ? "{}" : s;
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<IntegrationRow>> ListAsync(CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
         return (await c.QueryAsync<IntegrationRow>($"SELECT {Cols} FROM integrations ORDER BY title ASC")).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<IntegrationRow?> GetByProviderAsync(string provider, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
         return await c.QueryFirstOrDefaultAsync<IntegrationRow>($"SELECT {Cols} FROM integrations WHERE provider = :p_provider", new { p_provider = provider });
     }
 
+    /// <inheritdoc />
     public async Task<WorkspaceIntegrationRow?> GetWiByIdAsync(Guid id, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -36,6 +40,7 @@ public sealed class IntegrationStore(IDbConnectionFactory db) : IIntegrationStor
             $"SELECT {WiCols} {WiFrom} WHERE wi.id = :p_id AND wi.deleted_at IS NULL", new { p_id = id.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task<WorkspaceIntegrationRow?> GetWiByInstallationAsync(long installationId, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -43,6 +48,7 @@ public sealed class IntegrationStore(IDbConnectionFactory db) : IIntegrationStor
             $"SELECT {WiCols} {WiFrom} WHERE wi.installation_id = :p_inst AND wi.deleted_at IS NULL", new { p_inst = installationId });
     }
 
+    /// <inheritdoc />
     public async Task<WorkspaceIntegrationRow?> GetWiByWorkspaceAndProviderAsync(Guid workspaceId, string provider, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -51,6 +57,7 @@ public sealed class IntegrationStore(IDbConnectionFactory db) : IIntegrationStor
             new { p_ws = workspaceId.ToString(), p_provider = provider });
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<WorkspaceIntegrationRow>> ListWiByWorkspaceAsync(Guid workspaceId, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -59,6 +66,7 @@ public sealed class IntegrationStore(IDbConnectionFactory db) : IIntegrationStor
             new { p_ws = workspaceId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task CreateWiAsync(WorkspaceIntegrationRow w, CancellationToken ct)
     {
         try
@@ -83,9 +91,13 @@ public sealed class IntegrationStore(IDbConnectionFactory db) : IIntegrationStor
                     p_cb = w.CreatedById?.ToString(),
                 });
         }
-        catch (OracleException e) when (e.Number == 1) { throw new DuplicateKeyException(e); }
+        catch (OracleException e) when (e.Number == 1)
+        {
+            throw new DuplicateKeyException(e);
+        }
     }
 
+    /// <inheritdoc />
     public async Task UpdateWiAsync(WorkspaceIntegrationRow w, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -116,12 +128,16 @@ public sealed class IntegrationStore(IDbConnectionFactory db) : IIntegrationStor
         var id = await c.QueryFirstOrDefaultAsync<string>(
             "SELECT id FROM workspace_integrations WHERE workspace_id = :p_ws AND integration_id = :p_integ AND deleted_at IS NOT NULL",
             new { p_ws = workspaceId.ToString(), p_integ = integrationId.ToString() });
-        if (id is null) return null;
+        if (id is null)
+        {
+            return null;
+        }
         await c.ExecuteAsync("UPDATE workspace_integrations SET deleted_at = NULL, suspended_at = NULL, updated_at = :p_now WHERE id = :p_id",
             new { p_now = DateTime.UtcNow, p_id = id });
         return await c.QueryFirstOrDefaultAsync<WorkspaceIntegrationRow>($"SELECT {WiCols} {WiFrom} WHERE wi.id = :p_id", new { p_id = id });
     }
 
+    /// <inheritdoc />
     public async Task DeleteWiAsync(Guid id, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -129,6 +145,7 @@ public sealed class IntegrationStore(IDbConnectionFactory db) : IIntegrationStor
             new { p_now = DateTime.UtcNow, p_id = id.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task MarkSuspendedAsync(Guid id, bool suspended, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);

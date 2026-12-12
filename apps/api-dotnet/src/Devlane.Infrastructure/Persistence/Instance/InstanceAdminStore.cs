@@ -8,6 +8,7 @@ namespace Devlane.Infrastructure.Persistence.Instance;
 /// <summary>Port of store.InstanceAdminStore (soft delete via deleted_at).</summary>
 public sealed class InstanceAdminStore(IDbConnectionFactory db) : IInstanceAdminStore
 {
+    /// <inheritdoc />
     public async Task<bool> IsAdminAsync(Guid userId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -16,6 +17,7 @@ public sealed class InstanceAdminStore(IDbConnectionFactory db) : IInstanceAdmin
             new { usr = userId.ToString(), rl = (int)Roles.Admin }) > 0;
     }
 
+    /// <inheritdoc />
     public async Task<InstanceAdminRow?> GetByUserIdAsync(Guid userId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -24,6 +26,7 @@ public sealed class InstanceAdminStore(IDbConnectionFactory db) : IInstanceAdmin
               WHERE user_id = :usr AND deleted_at IS NULL", new { usr = userId.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task<InstanceAdminRow> CreateAsync(Guid userId, int role, bool verified, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -35,6 +38,7 @@ public sealed class InstanceAdminStore(IDbConnectionFactory db) : IInstanceAdmin
             "SELECT id, user_id, role, is_verified, created_at, updated_at FROM instance_admins WHERE id = :id", new { id });
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<InstanceAdminRow>> ListAsync(CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -52,7 +56,11 @@ public sealed class InstanceAdminStore(IDbConnectionFactory db) : IInstanceAdmin
         using var c = await db.OpenAsync(ct);
         using var tx = c.BeginTransaction();
         var ids = (await c.QueryAsync<string>("SELECT id FROM instance_admins WHERE deleted_at IS NULL FOR UPDATE", transaction: tx)).AsList();
-        if (ids.Count <= 1) { tx.Rollback(); throw new LastAdminException(); }
+        if (ids.Count <= 1)
+        {
+            tx.Rollback();
+            throw new LastAdminException();
+        }
         await c.ExecuteAsync("UPDATE instance_admins SET deleted_at = :now WHERE id = :id AND deleted_at IS NULL",
             new { now = DateTime.UtcNow, id = id.ToString() }, tx);
         tx.Commit();

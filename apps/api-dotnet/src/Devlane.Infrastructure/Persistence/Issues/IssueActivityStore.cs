@@ -10,10 +10,14 @@ public sealed class IssueActivityStore(IDbConnectionFactory db) : IIssueActivity
     private const string Cols = @"id, issue_id, project_id, workspace_id, verb, field, old_value, new_value, comment_text, issue_comment_id,
         created_at, updated_at, created_by_id, updated_by_id, actor_id, old_identifier, new_identifier, epoch";
 
+    /// <inheritdoc />
     public async Task CreateAsync(IssueActivity a, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
-        if (a.Id == Guid.Empty) a.Id = Guid.NewGuid();
+        if (a.Id == Guid.Empty)
+        {
+            a.Id = Guid.NewGuid();
+        }
         a.CreatedAt = a.UpdatedAt = DateTime.UtcNow;
         await c.ExecuteAsync(
             @"INSERT INTO issue_activities (id, issue_id, project_id, workspace_id, verb, field, old_value, new_value, comment_text, issue_comment_id,
@@ -40,6 +44,7 @@ public sealed class IssueActivityStore(IDbConnectionFactory db) : IIssueActivity
             });
     }
 
+    /// <inheritdoc />
     public async Task<List<IssueActivity>> ListByIssueAsync(Guid issueId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -47,9 +52,13 @@ public sealed class IssueActivityStore(IDbConnectionFactory db) : IIssueActivity
             $"SELECT {Cols} FROM issue_activities WHERE issue_id = :id AND deleted_at IS NULL ORDER BY created_at ASC", new { id = issueId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<List<IssueActivity>> ListByActorAsync(Guid actorId, int limit, CancellationToken ct = default)
     {
-        if (limit <= 0) limit = 50;
+        if (limit <= 0)
+        {
+            limit = 50;
+        }
         using var c = await db.OpenAsync(ct);
         return (await c.QueryAsync<IssueActivity>(
             $"SELECT {Cols} FROM issue_activities WHERE actor_id = :id AND deleted_at IS NULL ORDER BY created_at DESC FETCH FIRST {limit} ROWS ONLY",

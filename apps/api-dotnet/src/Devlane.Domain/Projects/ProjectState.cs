@@ -18,6 +18,7 @@ public sealed class ProjectState
     public string? Group { get; set; } = "backlog";
     public bool Default { get; set; }
 
+    /// <summary>Chuyển trạng thái thành object JSON để trả về client.</summary>
     public Dictionary<string, object?> ToJson()
     {
         var d = new Dictionary<string, object?> { ["id"] = Id, ["name"] = Name };

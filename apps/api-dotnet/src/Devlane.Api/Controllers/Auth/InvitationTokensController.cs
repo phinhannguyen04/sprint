@@ -24,18 +24,29 @@ public sealed class InvitationTokensController(
     public sealed record TokenBody(string? Token);
     public sealed record EmailBody(string? Email);
 
+    /// <summary>API: lấy thông tin lời mời theo token.</summary>
     [HttpGet("api/invitations/by-token/")]
     public async Task<IResult> GetByToken([FromQuery] string? token, CancellationToken ct)
     {
         token = (token ?? "").Trim();
-        if (token == "") return ApiResults.Err(400, "token required");
+        if (token == "")
+        {
+            return ApiResults.Err(400, "token required");
+        }
         var inv = await memberInviteStore.GetInviteByTokenAsync(token, ct);
-        if (inv is null) return ApiResults.Err(404, "Invite not found or expired");
+        if (inv is null)
+        {
+            return ApiResults.Err(404, "Invite not found or expired");
+        }
         var w = await memberInviteStore.GetWorkspaceByIdAsync(inv.WorkspaceId, ct);
-        if (w is null) return ApiResults.Err(404, "Workspace not found");
+        if (w is null)
+        {
+            return ApiResults.Err(404, "Workspace not found");
+        }
         return Results.Ok(new { workspace_name = w.Name, workspace_slug = w.Slug, email = inv.Email, invitation_id = inv.Id.ToString() });
     }
 
+    /// <summary>API: từ chối lời mời theo token.</summary>
     [HttpPost("api/invitations/decline/")]
     public async Task<IResult> Decline(
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] TokenBody? body,
@@ -43,12 +54,19 @@ public sealed class InvitationTokensController(
     )
     {
         var token = (body?.Token ?? "").Trim();
-        if (token == "") return ApiResults.Err(400, "token required");
+        if (token == "")
+        {
+            return ApiResults.Err(400, "token required");
+        }
         var inv = await memberInviteStore.GetInviteByTokenAsync(token, ct);
-        if (inv is not null) await memberInviteStore.SoftDeleteInviteAsync(inv.Id, ct);
+        if (inv is not null)
+        {
+            await memberInviteStore.SoftDeleteInviteAsync(inv.Id, ct);
+        }
         return Results.NoContent();
     }
 
+    /// <summary>API: kiểm tra email đã có tài khoản hay chưa và phương thức đăng nhập.</summary>
     [HttpPost("auth/email-check/")]
     [RateLimit("emailcheck", 30, 15)]
     public async Task<IResult> CheckEmail(
@@ -57,7 +75,10 @@ public sealed class InvitationTokensController(
     )
     {
         var email = (body?.Email ?? "").Trim().ToLowerInvariant();
-        if (email == "" || !email.Contains('@')) return ApiResults.Err(400, "Invalid request");
+        if (email == "" || !email.Contains('@'))
+        {
+            return ApiResults.Err(400, "Invalid request");
+        }
         var exists = await userStore.GetByEmailAsync(email, ct) is not null;
         var auth = await instanceSettings.GetAsync("auth", ct);
         var allowPublicSignup = auth?["allow_public_signup"]?.GetValue<bool>() ?? true;

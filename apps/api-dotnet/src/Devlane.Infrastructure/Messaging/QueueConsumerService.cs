@@ -9,10 +9,14 @@ public sealed class QueueConsumerService(RabbitMqHub hub, IEnumerable<IQueueHand
 {
     private const int MaxRetries = 3;
 
+    /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
         await Task.Yield();
-        if (hub.Connection is null) return;
+        if (hub.Connection is null)
+        {
+            return;
+        }
         try
         {
             var ch = await hub.Connection.CreateChannelAsync(cancellationToken: stop);
@@ -27,9 +31,13 @@ public sealed class QueueConsumerService(RabbitMqHub hub, IEnumerable<IQueueHand
             await Task.Delay(Timeout.Infinite, stop);
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { log.LogWarning("queue consumer: {Error}", ex.Message); }
+        catch (Exception ex)
+        {
+            log.LogWarning("queue consumer: {Error}", ex.Message);
+        }
     }
 
+    /// <summary>Xử lý một thông điệp hàng đợi: ack khi thành công, thử lại khi lỗi.</summary>
     private async Task HandleAsync(IChannel ch, IQueueHandler h, BasicDeliverEventArgs ea, CancellationToken ct)
     {
         var body = ea.Body.ToArray();
@@ -42,7 +50,9 @@ public sealed class QueueConsumerService(RabbitMqHub hub, IEnumerable<IQueueHand
         {
             long retry = 0;
             if (ea.BasicProperties.Headers is { } hd && hd.TryGetValue("x-retry-count", out var v))
+            {
                 retry = v switch { long l => l, int i => i, _ => 0 };
+            }
             if (retry >= MaxRetries)
             {
                 log.LogError("task permanently failed, discarding queue={Queue} retries={Retries} error={Error}", h.Queue, retry, err.Message);
@@ -64,7 +74,11 @@ public sealed class QueueConsumerService(RabbitMqHub hub, IEnumerable<IQueueHand
             catch (Exception pubErr)
             {
                 log.LogError("failed to republish for retry queue={Queue}: {Error}", h.Queue, pubErr.Message);
-                try { await ch.BasicNackAsync(ea.DeliveryTag, false, true, ct); } catch { }
+                try
+                {
+                    await ch.BasicNackAsync(ea.DeliveryTag, false, true, ct);
+                }
+                catch { }
             }
         }
     }

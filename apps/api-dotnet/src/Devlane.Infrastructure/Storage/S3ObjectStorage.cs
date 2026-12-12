@@ -11,9 +11,18 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
     private readonly string _scheme, _endpoint;
     public string Bucket { get; }
     public bool Enabled => true;
-    private S3ObjectStorage(AmazonS3Client s3, string bucket, string endpoint, bool ssl) { _s3 = s3; Bucket = bucket; _endpoint = endpoint; _scheme = ssl ? "https" : "http"; }
+    /// <summary>Khởi tạo kho lưu trữ với client S3, bucket và endpoint.</summary>
+    private S3ObjectStorage(AmazonS3Client s3, string bucket, string endpoint, bool ssl)
+    {
+        _s3 = s3;
+        Bucket = bucket;
+        _endpoint = endpoint;
+        _scheme = ssl ? "https" : "http";
+    }
+    /// <summary>Giải phóng client S3.</summary>
     public void Dispose() => _s3.Dispose();
 
+    /// <summary>Thử kết nối MinIO/S3, trả về null nếu thất bại.</summary>
     public static S3ObjectStorage? TryConnect(AppConfig cfg, ILogger log)
     {
         try
@@ -46,6 +55,7 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
         }
     }
 
+    /// <inheritdoc />
     public async Task PutAsync(string objectName, Stream data, long size, string contentType, CancellationToken ct = default)
     {
         // Buffer: S3 SDK needs a seekable stream with known length for signing.
@@ -55,6 +65,7 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
         await _s3.PutObjectAsync(new PutObjectRequest { BucketName = Bucket, Key = objectName, InputStream = ms, ContentType = contentType, AutoCloseStream = false, UseChunkEncoding = false }, ct);
     }
 
+    /// <inheritdoc />
     public async Task<StoredObject?> GetAsync(string objectName, CancellationToken ct = default)
     {
         try
@@ -62,11 +73,16 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
             var r = await _s3.GetObjectAsync(Bucket, objectName, ct);
             return new StoredObject(r.ResponseStream, r.Headers.ContentType ?? "application/octet-stream", r.ContentLength);
         }
-        catch (AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound) { return null; }
+        catch (AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return null;
+        }
     }
 
+    /// <inheritdoc />
     public Task DeleteAsync(string objectName, CancellationToken ct = default) => _s3.DeleteObjectAsync(Bucket, objectName, ct);
 
+    /// <inheritdoc />
     public string PresignedPutUrl(string objectName, string contentType, TimeSpan expiry) =>
         _s3.GetPreSignedURL(new GetPreSignedUrlRequest
         {
@@ -78,5 +94,6 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
             Protocol = _scheme == "https" ? Protocol.HTTPS : Protocol.HTTP,
         });
 
+    /// <inheritdoc />
     public string PublicUrl(string objectName) => $"{_scheme}://{_endpoint}/{Bucket}/{objectName}";
 }

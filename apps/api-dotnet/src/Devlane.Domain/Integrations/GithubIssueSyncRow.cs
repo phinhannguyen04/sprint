@@ -27,6 +27,7 @@ public sealed class GithubIssueSyncRow
     public Guid? CreatedById { get; set; }
     public Guid? UpdatedById { get; set; }
 
+    /// <summary>Chuyển liên kết GitHub thành object JSON để trả về client.</summary>
     public Dictionary<string, object?> ToJson()
     {
         var d = new Dictionary<string, object?>
@@ -44,12 +45,22 @@ public sealed class GithubIssueSyncRow
         };
         IntegrationJson.Put(d, "title", Title);
         d["draft"] = Draft;
-        if (MergedAt is not null) d["merged_at"] = IntegrationJson.U(MergedAt);
-        if (ClosedAt is not null) d["closed_at"] = IntegrationJson.U(ClosedAt);
-        IntegrationJson.Put(d, "author_login", AuthorLogin); IntegrationJson.Put(d, "base_branch", BaseBranch); IntegrationJson.Put(d, "head_branch", HeadBranch);
+        if (MergedAt is not null)
+        {
+            d["merged_at"] = IntegrationJson.U(MergedAt);
+        }
+        if (ClosedAt is not null)
+        {
+            d["closed_at"] = IntegrationJson.U(ClosedAt);
+        }
+        IntegrationJson.Put(d, "author_login", AuthorLogin);
+        IntegrationJson.Put(d, "base_branch", BaseBranch);
+        IntegrationJson.Put(d, "head_branch", HeadBranch);
         IntegrationJson.Put(d, "detection_source", DetectionSource);
-        d["created_at"] = IntegrationJson.U(CreatedAt); d["updated_at"] = IntegrationJson.U(UpdatedAt);
-        IntegrationJson.Put(d, "created_by_id", CreatedById); IntegrationJson.Put(d, "updated_by_id", UpdatedById);
+        d["created_at"] = IntegrationJson.U(CreatedAt);
+        d["updated_at"] = IntegrationJson.U(UpdatedAt);
+        IntegrationJson.Put(d, "created_by_id", CreatedById);
+        IntegrationJson.Put(d, "updated_by_id", UpdatedById);
         return d;
     }
 }

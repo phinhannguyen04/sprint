@@ -18,6 +18,7 @@ namespace Devlane.Application;
 
 public static class DependencyInjection
 {
+    /// <summary>Đăng ký các service của tầng Application vào DI.</summary>
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         // Auth and workspaces

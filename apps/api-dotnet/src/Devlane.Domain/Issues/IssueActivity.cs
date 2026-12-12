@@ -23,6 +23,7 @@ public sealed class IssueActivity
     public Guid? NewIdentifier { get; set; }
     public double? Epoch { get; set; }
 
+    /// <summary>Chuyển hoạt động thành object JSON để trả về client.</summary>
     public Dictionary<string, object?> ToJson()
     {
         var d = new Dictionary<string, object?> { ["id"] = Id };
@@ -30,10 +31,22 @@ public sealed class IssueActivity
         d["project_id"] = ProjectId;
         d["workspace_id"] = WorkspaceId;
         d["verb"] = Verb;
-        if (Field is not null) d["field"] = Field;
-        if (OldValue is not null) d["old_value"] = OldValue;
-        if (NewValue is not null) d["new_value"] = NewValue;
-        if (CommentText is not null) d["comment"] = CommentText;
+        if (Field is not null)
+        {
+            d["field"] = Field;
+        }
+        if (OldValue is not null)
+        {
+            d["old_value"] = OldValue;
+        }
+        if (NewValue is not null)
+        {
+            d["new_value"] = NewValue;
+        }
+        if (CommentText is not null)
+        {
+            d["comment"] = CommentText;
+        }
         IssueJson.Put(d, "issue_comment_id", IssueCommentId);
         d["created_at"] = IssueJson.U(CreatedAt);
         d["updated_at"] = IssueJson.U(UpdatedAt);
@@ -42,7 +55,10 @@ public sealed class IssueActivity
         IssueJson.Put(d, "actor_id", ActorId);
         IssueJson.Put(d, "old_identifier", OldIdentifier);
         IssueJson.Put(d, "new_identifier", NewIdentifier);
-        if (Epoch is not null) d["epoch"] = Epoch;
+        if (Epoch is not null)
+        {
+            d["epoch"] = Epoch;
+        }
         return d;
     }
 }

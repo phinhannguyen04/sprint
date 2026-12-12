@@ -18,6 +18,7 @@ public sealed class WebhookLog
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
+    /// <summary>Chuyển nhật ký webhook thành object JSON để trả về client.</summary>
     public Dictionary<string, object?> ToJson()
     {
         var d = new Dictionary<string, object?>
@@ -28,12 +29,26 @@ public sealed class WebhookLog
             ["event_type"] = EventType ?? "",
             ["request_method"] = RequestMethod ?? "",
         };
-        if (!string.IsNullOrEmpty(RequestHeaders)) d["request_headers"] = RequestHeaders;
-        if (!string.IsNullOrEmpty(RequestBody)) d["request_body"] = RequestBody;
+        if (!string.IsNullOrEmpty(RequestHeaders))
+        {
+            d["request_headers"] = RequestHeaders;
+        }
+        if (!string.IsNullOrEmpty(RequestBody))
+        {
+            d["request_body"] = RequestBody;
+        }
         d["response_status"] = ResponseStatus ?? "";
-        if (!string.IsNullOrEmpty(ResponseHeaders)) d["response_headers"] = ResponseHeaders;
-        if (!string.IsNullOrEmpty(ResponseBody)) d["response_body"] = ResponseBody;
-        d["retry_count"] = RetryCount; d["created_at"] = ExtrasJson.Utc(CreatedAt); d["updated_at"] = ExtrasJson.Utc(UpdatedAt);
+        if (!string.IsNullOrEmpty(ResponseHeaders))
+        {
+            d["response_headers"] = ResponseHeaders;
+        }
+        if (!string.IsNullOrEmpty(ResponseBody))
+        {
+            d["response_body"] = ResponseBody;
+        }
+        d["retry_count"] = RetryCount;
+        d["created_at"] = ExtrasJson.Utc(CreatedAt);
+        d["updated_at"] = ExtrasJson.Utc(UpdatedAt);
         return d;
     }
 }

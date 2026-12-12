@@ -9,18 +9,25 @@ namespace Devlane.Infrastructure.Persistence.ViewsPages;
 /// <summary>Port of IssueViewStore, PageStore (+ page_versions), StickyStore, WorkspaceUserLinkStore. Soft delete = set deleted_at.</summary>
 public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
 {
+    /// <summary>Chuyển Guid (có thể null) thành chuỗi.</summary>
     private static string S(Guid? g) => g?.ToString()!;
+    /// <summary>Chuyển bool thành 1 hoặc 0.</summary>
     private static int B(bool b) => b ? 1 : 0;
+    /// <summary>Bọc chuỗi thành tham số CLOB.</summary>
     private static ClobParam Clob(string? s) => new(s);
 
     // ---------------- issue views ----------------
     private const string ViewCols = @"id, name, description, query, filters, display_filters, display_properties, rich_filters, access_level, sort_order,
         logo_props, owned_by_id, is_locked, workspace_id, project_id, created_at, updated_at, created_by_id, updated_by_id";
 
+    /// <inheritdoc />
     public async Task InsertViewAsync(IssueView v, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
-        if (v.Id == Guid.Empty) v.Id = Guid.NewGuid();
+        if (v.Id == Guid.Empty)
+        {
+            v.Id = Guid.NewGuid();
+        }
         v.CreatedAt = v.UpdatedAt = DateTime.UtcNow;
         await c.ExecuteAsync(
             @"INSERT INTO issue_views (id, name, description, query, filters, display_filters, display_properties, rich_filters, access_level, sort_order,
@@ -49,12 +56,14 @@ public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
             });
     }
 
+    /// <inheritdoc />
     public async Task<IssueView?> GetViewAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
         return await c.QueryFirstOrDefaultAsync<IssueView>($"SELECT {ViewCols} FROM issue_views WHERE id = :id AND deleted_at IS NULL", new { id = id.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<IssueView>> ListViewsAsync(Guid workspaceId, Guid? projectId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -64,6 +73,7 @@ public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
             new { ws = workspaceId.ToString(), pid = S(projectId) })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<IssueView>> ListFavoritedViewsAsync(Guid workspaceId, Guid userId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -74,6 +84,7 @@ public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
             new { et = FavoriteTypes.TypeIssueView, ws = workspaceId.ToString(), usr = userId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task UpdateViewAsync(IssueView v, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -94,6 +105,7 @@ public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
             });
     }
 
+    /// <inheritdoc />
     public async Task DeleteViewAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -104,9 +116,13 @@ public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
     private const string PageCols = @"id, name, description_html, owned_by_id, workspace_id, access_level, color, parent_id, archived_at, is_locked, view_props,
         logo_props, is_global, moved_to_page, moved_to_project, sort_order, created_at, updated_at, created_by_id, updated_by_id";
 
+    /// <summary>Thêm một trang trong transaction cho trước.</summary>
     private static async Task InsertPageAsync(IDbConnection c, IDbTransaction? tx, Page p)
     {
-        if (p.Id == Guid.Empty) p.Id = Guid.NewGuid();
+        if (p.Id == Guid.Empty)
+        {
+            p.Id = Guid.NewGuid();
+        }
         p.CreatedAt = p.UpdatedAt = DateTime.UtcNow;
         await c.ExecuteAsync(
             @"INSERT INTO pages (id, name, description_html, owned_by_id, workspace_id, access_level, color, parent_id, is_locked, is_global, sort_order,
@@ -129,6 +145,7 @@ public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
             }, tx);
     }
 
+    /// <summary>Thêm liên kết giữa trang và project.</summary>
     private static Task InsertProjectLinkAsync(IDbConnection c, IDbTransaction tx, Guid projectId, Guid pageId, Guid workspaceId, Guid? by) =>
         c.ExecuteAsync(
             @"INSERT INTO project_pages (id, project_id, page_id, workspace_id, created_at, updated_at, created_by_id)
@@ -141,48 +158,73 @@ public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
         using var c = await db.OpenAsync(ct);
         using var tx = c.BeginTransaction();
         await InsertPageAsync(c, tx, p);
-        foreach (var pid in projectIds) await InsertProjectLinkAsync(c, tx, pid, p.Id, p.WorkspaceId, createdBy);
+        foreach (var pid in projectIds)
+        {
+            await InsertProjectLinkAsync(c, tx, pid, p.Id, p.WorkspaceId, createdBy);
+        }
         tx.Commit();
     }
 
+    /// <inheritdoc />
     public async Task<Page?> GetPageAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
         return await c.QueryFirstOrDefaultAsync<Page>($"SELECT {PageCols} FROM pages WHERE id = :id AND deleted_at IS NULL", new { id = id.ToString() });
     }
 
+    /// <summary>Dựng điều kiện lọc cho danh sách trang.</summary>
     private static (string Where, DynamicParameters P) Filters(ListPagesOpts o, DynamicParameters p)
     {
         var w = o.Archived == true ? " AND pages.archived_at IS NOT NULL" : " AND pages.archived_at IS NULL";
-        if (o.OnlyRoots) w += " AND pages.parent_id IS NULL";
-        else if (o.ParentId is { } par && par != Guid.Empty) { w += " AND pages.parent_id = :f_parent"; p.Add("f_parent", par.ToString()); }
-        if (o.OwnerId is { } ow) { w += " AND pages.owned_by_id = :f_owner"; p.Add("f_owner", ow.ToString()); }
+        if (o.OnlyRoots)
+        {
+            w += " AND pages.parent_id IS NULL";
+        }
+        else if (o.ParentId is { } par && par != Guid.Empty)
+        {
+            w += " AND pages.parent_id = :f_parent";
+            p.Add("f_parent", par.ToString());
+        }
+        if (o.OwnerId is { } ow)
+        {
+            w += " AND pages.owned_by_id = :f_owner";
+            p.Add("f_owner", ow.ToString());
+        }
         var s = o.Search.Trim();
-        if (s != "") { w += " AND LOWER(pages.name) LIKE :f_search"; p.Add("f_search", "%" + s.ToLowerInvariant() + "%"); }
+        if (s != "")
+        {
+            w += " AND LOWER(pages.name) LIKE :f_search";
+            p.Add("f_search", "%" + s.ToLowerInvariant() + "%");
+        }
         return (w, p);
     }
 
     private static string PageColsQ => string.Join(", ", PageCols.Split(',').Select(x => "pages." + x.Trim()));
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Page>> ListPagesByWorkspaceAsync(Guid workspaceId, ListPagesOpts o, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
-        var p = new DynamicParameters(); p.Add("ws", workspaceId.ToString());
+        var p = new DynamicParameters();
+        p.Add("ws", workspaceId.ToString());
         var (w, _) = Filters(o, p);
         return (await c.QueryAsync<Page>(
             $"SELECT {PageColsQ} FROM pages WHERE pages.workspace_id = :ws AND pages.deleted_at IS NULL{w} ORDER BY pages.sort_order ASC, pages.created_at ASC", p)).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Page>> ListPagesByProjectAsync(Guid projectId, ListPagesOpts o, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
-        var p = new DynamicParameters(); p.Add("pid", projectId.ToString());
+        var p = new DynamicParameters();
+        p.Add("pid", projectId.ToString());
         var (w, _) = Filters(o, p);
         return (await c.QueryAsync<Page>(
             $@"SELECT {PageColsQ} FROM pages INNER JOIN project_pages ON project_pages.page_id = pages.id AND project_pages.deleted_at IS NULL
                WHERE project_pages.project_id = :pid AND pages.deleted_at IS NULL{w} ORDER BY pages.sort_order ASC, pages.created_at ASC", p)).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Page>> ListChildrenAsync(Guid parentId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -190,12 +232,14 @@ public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
             $"SELECT {PageCols} FROM pages WHERE parent_id = :id AND deleted_at IS NULL ORDER BY sort_order ASC, created_at ASC", new { id = parentId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Guid>> ListProjectIdsForPageAsync(Guid pageId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
         return (await c.QueryAsync<Guid>("SELECT project_id FROM project_pages WHERE page_id = :id AND deleted_at IS NULL", new { id = pageId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task UpdatePageMetaAsync(Page p, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -205,6 +249,7 @@ public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
             new { id = p.Id.ToString(), name = p.Name, p_access = p.AccessLevel, p_parent = S(p.ParentId), logo = Clob(p.LogoProps), uby = S(p.UpdatedById), now = p.UpdatedAt });
     }
 
+    /// <inheritdoc />
     public async Task UpdatePageContentAsync(Guid id, string html, Guid updatedBy, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -212,12 +257,14 @@ public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
             new { id = id.ToString(), html = Clob(html), uby = updatedBy.ToString(), now = DateTime.UtcNow });
     }
 
+    /// <inheritdoc />
     public async Task SetLockedAsync(Guid id, bool locked, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
         await c.ExecuteAsync("UPDATE pages SET is_locked = :l, updated_at = :now WHERE id = :id", new { l = B(locked), now = DateTime.UtcNow, id = id.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task UnarchivePageAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -231,7 +278,8 @@ public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
         using var tx = c.BeginTransaction();
         var now = DateTime.UtcNow;
         await c.ExecuteAsync("UPDATE pages SET archived_at = :now, updated_at = :now WHERE id = :id", new { now, id = rootId.ToString() }, tx);
-        var queue = new Queue<Guid>(); queue.Enqueue(rootId);
+        var queue = new Queue<Guid>();
+        queue.Enqueue(rootId);
         var seen = new HashSet<Guid> { rootId };
         while (queue.Count > 0)
         {
@@ -239,7 +287,10 @@ public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
             var kids = (await c.QueryAsync<Guid>("SELECT id FROM pages WHERE parent_id = :id AND deleted_at IS NULL", new { id = next.ToString() }, tx)).AsList();
             foreach (var k in kids)
             {
-                if (!seen.Add(k)) continue;
+                if (!seen.Add(k))
+                {
+                    continue;
+                }
                 await c.ExecuteAsync("UPDATE pages SET archived_at = :now, updated_at = :now WHERE id = :id AND archived_at IS NULL", new { now, id = k.ToString() }, tx);
                 queue.Enqueue(k);
             }
@@ -247,26 +298,38 @@ public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
         tx.Commit();
     }
 
+    /// <inheritdoc />
     public async Task DeletePageAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
         await c.ExecuteAsync("UPDATE pages SET deleted_at = :now WHERE id = :id AND deleted_at IS NULL", new { now = DateTime.UtcNow, id = id.ToString() });
     }
 
+    /// <summary>Thu thập id của một trang và toàn bộ trang con cháu.</summary>
     private static async Task<List<Guid>> CollectSubtreeAsync(IDbConnection c, IDbTransaction? tx, Guid rootId, Guid workspaceId)
     {
         var ids = new List<Guid> { rootId };
-        var queue = new Queue<Guid>(); queue.Enqueue(rootId);
+        var queue = new Queue<Guid>();
+        queue.Enqueue(rootId);
         while (queue.Count > 0)
         {
             var parent = queue.Dequeue();
             var kids = await c.QueryAsync<Guid>("SELECT id FROM pages WHERE parent_id = :p AND workspace_id = :ws AND deleted_at IS NULL",
                 new { p = parent.ToString(), ws = workspaceId.ToString() }, tx);
-            foreach (var k in kids) { if (ids.Contains(k)) continue; ids.Add(k); queue.Enqueue(k); }
+            foreach (var k in kids)
+            {
+                if (ids.Contains(k))
+                {
+                    continue;
+                }
+                ids.Add(k);
+                queue.Enqueue(k);
+            }
         }
         return ids;
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Page>> SubtreePagesAsync(Guid rootId, Guid workspaceId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -276,7 +339,10 @@ public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
         {
             var p = await c.QueryFirstOrDefaultAsync<Page>($"SELECT {PageCols} FROM pages WHERE id = :id AND workspace_id = :ws AND deleted_at IS NULL",
                 new { id = id.ToString(), ws = workspaceId.ToString() });
-            if (p is not null) list.Add(p);
+            if (p is not null)
+            {
+                list.Add(p);
+            }
         }
         return list;
     }
@@ -287,7 +353,11 @@ public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
         using var c = await db.OpenAsync(ct);
         using var tx = c.BeginTransaction();
         var current = await CollectSubtreeAsync(c, tx, rootId, workspaceId);
-        if (current.Count != ids.Count || !current.ToHashSet().SetEquals(ids)) { tx.Rollback(); return false; }
+        if (current.Count != ids.Count || !current.ToHashSet().SetEquals(ids))
+        {
+            tx.Rollback();
+            return false;
+        }
         var now = DateTime.UtcNow;
         await c.ExecuteAsync("UPDATE pages SET parent_id = NULL, updated_by_id = :u, updated_at = :now WHERE id = :id AND workspace_id = :ws",
             new { u = userId.ToString(), now, id = rootId.ToString(), ws = workspaceId.ToString() }, tx);
@@ -304,6 +374,7 @@ public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
     // ---------------- page versions ----------------
     private const string VerCols = "id, page_id, workspace_id, last_saved_at, owned_by_id, description_html, description_stripped, description_json, sub_pages_data, created_at, updated_at";
 
+    /// <inheritdoc />
     public async Task CreateVersionAsync(PageVersion v, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -323,12 +394,14 @@ public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
             });
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<PageVersion>> ListVersionsAsync(Guid pageId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
         return (await c.QueryAsync<PageVersion>($"SELECT {VerCols} FROM page_versions WHERE page_id = :id ORDER BY last_saved_at DESC", new { id = pageId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<PageVersion?> GetVersionAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -338,10 +411,14 @@ public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
     // ---------------- stickies ----------------
     private const string StickyCols = "id, name, color, description, sort_order, workspace_id, owner_id, created_at, updated_at, created_by_id, updated_by_id";
 
+    /// <inheritdoc />
     public async Task InsertStickyAsync(Sticky s, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
-        if (s.Id == Guid.Empty) s.Id = Guid.NewGuid();
+        if (s.Id == Guid.Empty)
+        {
+            s.Id = Guid.NewGuid();
+        }
         s.CreatedAt = s.UpdatedAt = DateTime.UtcNow;
         await c.ExecuteAsync(
             @"INSERT INTO stickies (id, name, color, description, sort_order, workspace_id, owner_id, created_at, updated_at, created_by_id, updated_by_id)
@@ -361,12 +438,14 @@ public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
             });
     }
 
+    /// <inheritdoc />
     public async Task<Sticky?> GetStickyAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
         return await c.QueryFirstOrDefaultAsync<Sticky>($"SELECT {StickyCols} FROM stickies WHERE id = :id AND deleted_at IS NULL", new { id = id.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Sticky>> ListStickiesAsync(Guid workspaceId, Guid ownerId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -375,6 +454,7 @@ public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
             new { ws = workspaceId.ToString(), o = ownerId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task UpdateStickyAsync(Sticky s, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -383,6 +463,7 @@ public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
             new { id = s.Id.ToString(), name = s.Name, p_color = s.Color, p_descr = Clob(s.Description), now = s.UpdatedAt });
     }
 
+    /// <inheritdoc />
     public async Task DeleteStickyAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -392,10 +473,14 @@ public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
     // ---------------- quick links ----------------
     private const string LinkCols = "id, title, url, metadata, owner_id, workspace_id, project_id, created_at, updated_at, created_by_id, updated_by_id";
 
+    /// <inheritdoc />
     public async Task InsertLinkAsync(WorkspaceUserLink l, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
-        if (l.Id == Guid.Empty) l.Id = Guid.NewGuid();
+        if (l.Id == Guid.Empty)
+        {
+            l.Id = Guid.NewGuid();
+        }
         l.CreatedAt = l.UpdatedAt = DateTime.UtcNow;
         await c.ExecuteAsync(
             @"INSERT INTO workspace_user_links (id, title, url, metadata, owner_id, workspace_id, project_id, created_at, updated_at, created_by_id, updated_by_id)
@@ -415,12 +500,14 @@ public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
             });
     }
 
+    /// <inheritdoc />
     public async Task<WorkspaceUserLink?> GetLinkAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
         return await c.QueryFirstOrDefaultAsync<WorkspaceUserLink>($"SELECT {LinkCols} FROM workspace_user_links WHERE id = :id AND deleted_at IS NULL", new { id = id.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<WorkspaceUserLink>> ListLinksAsync(Guid workspaceId, Guid ownerId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -429,6 +516,7 @@ public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
             new { ws = workspaceId.ToString(), o = ownerId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task UpdateLinkAsync(WorkspaceUserLink l, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -437,6 +525,7 @@ public sealed class ViewsPagesStore(IDbConnectionFactory db) : IViewsPagesStore
             new { id = l.Id.ToString(), title = l.Title, url = Clob(l.Url), now = l.UpdatedAt });
     }
 
+    /// <inheritdoc />
     public async Task DeleteLinkAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);

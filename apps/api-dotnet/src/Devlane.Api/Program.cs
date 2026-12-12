@@ -51,13 +51,24 @@ if (args.Contains("--routes"))
 {
     app.MapControllers();
     foreach (var e in ((IEndpointRouteBuilder)app).DataSources.SelectMany(d => d.Endpoints).OfType<RouteEndpoint>())
+    {
         foreach (var m in e.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.HttpMethodMetadata>()?.HttpMethods ?? ["ANY"])
+        {
             Console.WriteLine($"{m} {e.RoutePattern.RawText}");
+        }
+    }
     return 0;
 }
 
-try { await Devlane.Infrastructure.DependencyInjection.MigrateDatabaseAsync(cfg, app.Logger); }
-catch (Exception ex) { app.Logger.LogError(ex, "migrations failed"); return 1; }
+try
+{
+    await Devlane.Infrastructure.DependencyInjection.MigrateDatabaseAsync(cfg, app.Logger);
+}
+catch (Exception ex)
+{
+    app.Logger.LogError(ex, "migrations failed");
+    return 1;
+}
 
 app.UseExceptionHandler(a => a.Run(async c =>
 {

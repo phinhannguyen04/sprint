@@ -23,8 +23,14 @@ public sealed class InstanceAdminRow
             ["created_at"] = CreatedAt,
             ["updated_at"] = UpdatedAt,
         };
-        if (UserEmail is not null) d["user_email"] = UserEmail;
-        if (!string.IsNullOrEmpty(UserDisplayName)) d["user_display_name"] = UserDisplayName;
+        if (UserEmail is not null)
+        {
+            d["user_email"] = UserEmail;
+        }
+        if (!string.IsNullOrEmpty(UserDisplayName))
+        {
+            d["user_display_name"] = UserDisplayName;
+        }
         return d;
     }
 }

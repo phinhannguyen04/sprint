@@ -9,5 +9,6 @@ namespace Devlane.Application.WorkspaceExtras;
 /// </summary>
 public interface IInviteMailer
 {
+    /// <summary>Gửi email mời vào workspace nếu đã cấu hình địa chỉ ứng dụng.</summary>
     Task SendWorkspaceInviteAsync(WorkspaceInvite invite, Workspace workspace, CancellationToken ct);
 }

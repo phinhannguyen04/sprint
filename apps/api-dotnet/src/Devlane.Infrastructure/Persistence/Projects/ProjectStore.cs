@@ -16,11 +16,14 @@ public sealed class ProjectStore(IDbConnectionFactory db) : IProjectStore
     private const string InviteCols = @"id, project_id, workspace_id, email, accepted, token, message, responded_at, role, created_at,
         updated_at, created_by_id, updated_by_id";
 
+    /// <summary>Chuyển Guid (có thể null) thành chuỗi.</summary>
     private static string S(Guid? g) => g?.ToString()!;
+    /// <summary>Chuyển bool thành 1 hoặc 0.</summary>
     private static int B(bool b) => b ? 1 : 0;
 
     // ---- projects ----
 
+    /// <inheritdoc />
     public async Task<Project?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -28,6 +31,7 @@ public sealed class ProjectStore(IDbConnectionFactory db) : IProjectStore
             $"SELECT {Cols} FROM projects WHERE id = :id AND deleted_at IS NULL", new { id = id.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task<Project?> GetByWorkspaceAndIdentifierAsync(Guid workspaceId, string identifier, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -36,6 +40,7 @@ public sealed class ProjectStore(IDbConnectionFactory db) : IProjectStore
             new { ws = workspaceId.ToString(), ident = identifier });
     }
 
+    /// <inheritdoc />
     public async Task<bool> IsInWorkspaceAsync(Guid projectId, Guid workspaceId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -44,6 +49,7 @@ public sealed class ProjectStore(IDbConnectionFactory db) : IProjectStore
             new { id = projectId.ToString(), ws = workspaceId.ToString() }) > 0;
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Project>> ListByWorkspaceAsync(Guid workspaceId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -52,6 +58,7 @@ public sealed class ProjectStore(IDbConnectionFactory db) : IProjectStore
             new { ws = workspaceId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Project>> ListVisibleByWorkspaceAsync(Guid workspaceId, Guid userId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -61,6 +68,7 @@ public sealed class ProjectStore(IDbConnectionFactory db) : IProjectStore
                ORDER BY created_at ASC", new { ws = workspaceId.ToString(), usr = userId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Project>> ListArchivedAsync(Guid workspaceId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -69,6 +77,7 @@ public sealed class ProjectStore(IDbConnectionFactory db) : IProjectStore
             new { ws = workspaceId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Project>> ListArchivedVisibleAsync(Guid workspaceId, Guid userId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -78,12 +87,14 @@ public sealed class ProjectStore(IDbConnectionFactory db) : IProjectStore
                ORDER BY archived_at DESC", new { ws = workspaceId.ToString(), usr = userId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Project>> ListWithAutoArchiveAsync(CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
         return (await c.QueryAsync<Project>($"SELECT {Cols} FROM projects WHERE archive_in > 0 AND deleted_at IS NULL")).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Project>> ListWithAutoCloseAsync(CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -118,6 +129,7 @@ public sealed class ProjectStore(IDbConnectionFactory db) : IProjectStore
         tx.Commit();
     }
 
+    /// <inheritdoc />
     public async Task UpdateAsync(Project p, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -161,12 +173,14 @@ public sealed class ProjectStore(IDbConnectionFactory db) : IProjectStore
             });
     }
 
+    /// <inheritdoc />
     public async Task SoftDeleteAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
         await c.ExecuteAsync("UPDATE projects SET deleted_at = :now WHERE id = :id AND deleted_at IS NULL", new { now = DateTime.UtcNow, id = id.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task SetArchivedAsync(Guid id, bool archived, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -176,6 +190,7 @@ public sealed class ProjectStore(IDbConnectionFactory db) : IProjectStore
 
     // ---- members ----
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<ProjectMember>> ListMembersAsync(Guid projectId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -183,6 +198,7 @@ public sealed class ProjectStore(IDbConnectionFactory db) : IProjectStore
             $"SELECT {MemberCols} FROM project_members WHERE project_id = :pid AND deleted_at IS NULL", new { pid = projectId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<ProjectMember?> GetMemberAsync(Guid projectId, Guid memberId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -191,6 +207,7 @@ public sealed class ProjectStore(IDbConnectionFactory db) : IProjectStore
             new { pid = projectId.ToString(), mid = memberId.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task<ProjectMember?> GetMemberByPkAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -198,6 +215,7 @@ public sealed class ProjectStore(IDbConnectionFactory db) : IProjectStore
             $"SELECT {MemberCols} FROM project_members WHERE id = :id AND deleted_at IS NULL", new { id = id.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task UpdateMemberRoleAsync(ProjectMember m, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -206,6 +224,7 @@ public sealed class ProjectStore(IDbConnectionFactory db) : IProjectStore
             new { role = (int)m.Role, now = m.UpdatedAt, id = m.Id.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task DeleteMemberAsync(Guid projectId, Guid memberId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -213,6 +232,7 @@ public sealed class ProjectStore(IDbConnectionFactory db) : IProjectStore
             new { now = DateTime.UtcNow, pid = projectId.ToString(), mid = memberId.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task DeleteMemberByPkAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -228,13 +248,17 @@ public sealed class ProjectStore(IDbConnectionFactory db) : IProjectStore
             "SELECT id FROM project_members WHERE project_id = :pid AND member_id = :mid",
             new { pid = projectId.ToString(), mid = userId.ToString() }, tx);
         if (existing is not null)
+        {
             await c.ExecuteAsync("UPDATE project_members SET deleted_at = NULL, role = :role, updated_at = :now WHERE id = :id",
                 new { role = (int)role, now, id = existing }, tx);
+        }
         else
+        {
             await c.ExecuteAsync(
                 @"INSERT INTO project_members (id, project_id, workspace_id, member_id, role, created_at, updated_at)
                   VALUES (:id, :pid, :ws, :mid, :role, :now, :now)",
                 new { id = Guid.NewGuid().ToString(), pid = projectId.ToString(), ws = workspaceId.ToString(), mid = userId.ToString(), role = (int)role, now }, tx);
+        }
     }
 
     /// <summary>Marks the invite accepted and adds the user to the project in one transaction.</summary>
@@ -252,6 +276,7 @@ public sealed class ProjectStore(IDbConnectionFactory db) : IProjectStore
 
     // ---- invites ----
 
+    /// <inheritdoc />
     public async Task CreateInviteAsync(ProjectInvite inv, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -272,6 +297,7 @@ public sealed class ProjectStore(IDbConnectionFactory db) : IProjectStore
             });
     }
 
+    /// <inheritdoc />
     public async Task<ProjectInvite?> GetInviteByIdAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -279,6 +305,7 @@ public sealed class ProjectStore(IDbConnectionFactory db) : IProjectStore
             $"SELECT {InviteCols} FROM project_member_invites WHERE id = :id AND deleted_at IS NULL", new { id = id.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task<ProjectInvite?> GetInviteByTokenAsync(string token, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -286,6 +313,7 @@ public sealed class ProjectStore(IDbConnectionFactory db) : IProjectStore
             $"SELECT {InviteCols} FROM project_member_invites WHERE token = :token AND deleted_at IS NULL AND accepted = 0", new { token });
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<ProjectInvite>> ListInvitesAsync(Guid projectId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -293,6 +321,7 @@ public sealed class ProjectStore(IDbConnectionFactory db) : IProjectStore
             $"SELECT {InviteCols} FROM project_member_invites WHERE project_id = :pid AND deleted_at IS NULL", new { pid = projectId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<ProjectInvite>> ListPendingInvitesByEmailAsync(string email, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -300,6 +329,7 @@ public sealed class ProjectStore(IDbConnectionFactory db) : IProjectStore
             $"SELECT {InviteCols} FROM project_member_invites WHERE email = :email AND accepted = 0 AND deleted_at IS NULL", new { email })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task DeleteInviteAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);

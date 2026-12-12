@@ -9,6 +9,7 @@ public sealed class AttachmentStore(IDbConnectionFactory db) : IAttachmentStore
 {
     private const string AssetCols = "id, asset, attributes, asset_size, is_uploaded, issue_id, project_id, workspace_id";
 
+    /// <inheritdoc />
     public async Task CreateAssetAndAttachmentAsync(FileAsset a, string attributesJson, IssueAttachment att, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -37,12 +38,14 @@ public sealed class AttachmentStore(IDbConnectionFactory db) : IAttachmentStore
         tx.Commit();
     }
 
+    /// <inheritdoc />
     public async Task<FileAsset?> GetAssetAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
         return await c.QueryFirstOrDefaultAsync<FileAsset>($"SELECT {AssetCols} FROM file_assets WHERE id = :id AND deleted_at IS NULL", new { id = id.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task MarkUploadedAsync(Guid assetId, string objectPath, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -50,19 +53,24 @@ public sealed class AttachmentStore(IDbConnectionFactory db) : IAttachmentStore
             new { asset = objectPath, now = DateTime.UtcNow, id = assetId.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task<(List<IssueAttachment> Attachments, List<FileAsset> Assets)> ListWithAssetsAsync(Guid issueId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
         var atts = (await c.QueryAsync<IssueAttachment>(
             @"SELECT id, issue_id, asset_id, project_id, workspace_id, created_at, updated_at, created_by_id FROM issue_attachments
               WHERE issue_id = :id AND deleted_at IS NULL ORDER BY created_at ASC", new { id = issueId.ToString() })).AsList();
-        if (atts.Count == 0) return (atts, []);
+        if (atts.Count == 0)
+        {
+            return (atts, []);
+        }
         var assets = (await c.QueryAsync<FileAsset>(
             $"SELECT {AssetCols} FROM file_assets WHERE id IN :ids AND is_uploaded = 1 AND deleted_at IS NULL",
             new { ids = atts.Select(a => a.AssetId.ToString()).Distinct().ToList() })).AsList();
         return (atts, assets);
     }
 
+    /// <inheritdoc />
     public async Task<IssueAttachment?> GetByAssetAsync(Guid assetId, Guid issueId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -71,6 +79,7 @@ public sealed class AttachmentStore(IDbConnectionFactory db) : IAttachmentStore
               WHERE asset_id = :aid AND issue_id = :iid AND deleted_at IS NULL", new { aid = assetId.ToString(), iid = issueId.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task SoftDeleteAsync(Guid assetId, Guid issueId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);

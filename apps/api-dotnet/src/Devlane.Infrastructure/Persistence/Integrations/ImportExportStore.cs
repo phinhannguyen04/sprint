@@ -10,6 +10,7 @@ public sealed class ImportExportStore(IDbConnectionFactory db) : IImportExportSt
     private const string ImpCols = @"id, service, status, metadata, config, total_count, processed_count, error_count, error_message, source_filename,
         project_id, workspace_id, initiated_by_id, created_at, updated_at, created_by_id, updated_by_id";
 
+    /// <inheritdoc />
     public async Task CreateImporterAsync(ImporterRow im, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -29,9 +30,11 @@ public sealed class ImportExportStore(IDbConnectionFactory db) : IImportExportSt
                 p_init = im.InitiatedById.ToString(),
             });
         var fresh = await c.QuerySingleAsync<ImporterRow>($"SELECT {ImpCols} FROM importers WHERE id = :p_id", new { p_id = im.Id.ToString() });
-        im.CreatedAt = fresh.CreatedAt; im.UpdatedAt = fresh.UpdatedAt;
+        im.CreatedAt = fresh.CreatedAt;
+        im.UpdatedAt = fresh.UpdatedAt;
     }
 
+    /// <inheritdoc />
     public async Task<ImporterRow?> GetImporterAsync(Guid id, bool withData, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -39,6 +42,7 @@ public sealed class ImportExportStore(IDbConnectionFactory db) : IImportExportSt
             $"SELECT {ImpCols}{(withData ? ", data" : "")} FROM importers WHERE id = :p_id AND deleted_at IS NULL", new { p_id = id.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task<ImporterRow?> GetImporterByProjectAsync(Guid projectId, Guid id, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -47,6 +51,7 @@ public sealed class ImportExportStore(IDbConnectionFactory db) : IImportExportSt
             new { p_id = id.ToString(), p_proj = projectId.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<ImporterRow>> ListImportersByProjectAsync(Guid projectId, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -54,6 +59,7 @@ public sealed class ImportExportStore(IDbConnectionFactory db) : IImportExportSt
             $"SELECT {ImpCols} FROM importers WHERE project_id = :p_proj AND deleted_at IS NULL ORDER BY created_at DESC", new { p_proj = projectId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task UpdateProgressAsync(ImporterRow im, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -63,6 +69,7 @@ public sealed class ImportExportStore(IDbConnectionFactory db) : IImportExportSt
             new { p_status = im.Status, p_proc = im.ProcessedCount, p_err = im.ErrorCount, p_msg = new ClobParam(im.ErrorMessage), p_now = im.UpdatedAt, p_id = im.Id.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task CreateExporterAsync(ExporterRow e, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -82,6 +89,7 @@ public sealed class ImportExportStore(IDbConnectionFactory db) : IImportExportSt
             });
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<ExporterRow>> ListExportersAsync(Guid workspaceId, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -90,6 +98,7 @@ public sealed class ImportExportStore(IDbConnectionFactory db) : IImportExportSt
               FROM exporters WHERE workspace_id = :p_ws ORDER BY created_at DESC", new { p_ws = workspaceId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<ExportIssueRow>> ListIssuesForExportAsync(Guid projectId, int offset, int count, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);

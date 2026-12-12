@@ -10,15 +10,20 @@ public sealed class UserRecentVisitStore(IDbConnectionFactory db) : IUserRecentV
 {
     private const string Cols = @"id, workspace_id, project_id, user_id, entity_identifier, entity_name, last_visited_at, created_at, updated_at, created_by_id, updated_by_id";
 
+    /// <inheritdoc />
     public async Task<List<UserRecentVisit>> ListAsync(Guid workspaceId, Guid userId, int limit, CancellationToken ct = default)
     {
-        if (limit <= 0) limit = 20;
+        if (limit <= 0)
+        {
+            limit = 20;
+        }
         using var c = await db.OpenAsync(ct);
         return (await c.QueryAsync<UserRecentVisit>(
             $@"SELECT {Cols} FROM user_recent_visits WHERE workspace_id = :ws AND user_id = :usr AND deleted_at IS NULL
                ORDER BY last_visited_at DESC FETCH FIRST {limit} ROWS ONLY", new { ws = workspaceId.ToString(), usr = userId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task UpsertAsync(Guid workspaceId, Guid userId, string entityName, Guid? entityId, Guid? projectId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -39,6 +44,7 @@ public sealed class UserRecentVisitStore(IDbConnectionFactory db) : IUserRecentV
             new { id = Guid.NewGuid().ToString(), ws = workspaceId.ToString(), usr = userId.ToString(), en = entityName, eid = entityId?.ToString(), pid = projectId?.ToString(), now });
     }
 
+    /// <inheritdoc />
     public async Task<(Guid WorkspaceId, string Name)?> GetPageAsync(Guid id, CancellationToken ct)
     {
         try
@@ -48,6 +54,9 @@ public sealed class UserRecentVisitStore(IDbConnectionFactory db) : IUserRecentV
                 "SELECT workspace_id AS ws, name FROM pages WHERE id = :id AND deleted_at IS NULL", new { id = id.ToString() });
             return r is null ? null : (Guid.Parse(r.Value.Ws), r.Value.Name ?? "");
         }
-        catch (OracleException e) when (e.Number == 942) { return null; }
+        catch (OracleException e) when (e.Number == 942)
+        {
+            return null;
+        }
     }
 }

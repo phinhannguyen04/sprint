@@ -13,6 +13,7 @@ public sealed class Reaction
     public Guid WorkspaceId { get; set; }
     public DateTime CreatedAt { get; set; }
 
+    /// <summary>Chuyển cảm xúc thành object JSON, id đối tượng đặt dưới khoá chỉ định.</summary>
     public Dictionary<string, object?> ToJson(string targetKey) => new()
     {
         ["id"] = Id,

@@ -23,6 +23,7 @@ public sealed class StateStore(IDbConnectionFactory db) : IStateStore
         public double Sequence { get; set; }
         public string? GroupName { get; set; }
         public bool IsDefault { get; set; }
+        /// <summary>Chuyển dòng database thành entity trạng thái.</summary>
         public ProjectState To() => new()
         {
             Id = Id,
@@ -42,6 +43,7 @@ public sealed class StateStore(IDbConnectionFactory db) : IStateStore
 
     private sealed class ExistingState { public string Id { get; set; } = ""; public DateTime? DeletedAt { get; set; } }
 
+    /// <inheritdoc />
     public async Task CreateAsync(ProjectState s, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -72,23 +74,31 @@ public sealed class StateStore(IDbConnectionFactory db) : IStateStore
             new { name = s.Name, pid = s.ProjectId.ToString() });
         if (ex is not null)
         {
-            if (ex.DeletedAt is null) return;
+            if (ex.DeletedAt is null)
+            {
+                return;
+            }
             await c.ExecuteAsync(
                 @"UPDATE states SET color = :color, sequence = :seq, ""group"" = :grp, ""default"" = :def, workspace_id = :ws,
                     deleted_at = NULL, updated_at = :now WHERE id = :id",
                 new { color = s.Color, seq = s.Sequence, grp = s.Group, def = s.Default ? 1 : 0, ws = s.WorkspaceId.ToString(), now = DateTime.UtcNow, id = ex.Id });
             return;
         }
-        try { await CreateAsync(s, ct); }
+        try
+        {
+            await CreateAsync(s, ct);
+        }
         catch (Oracle.ManagedDataAccess.Client.OracleException e) when (e.Number == 1) { /* raced: ON CONFLICT DO NOTHING */ }
     }
 
+    /// <inheritdoc />
     public async Task<ProjectState?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
         return (await c.QuerySingleOrDefaultAsync<Row>($"SELECT {Cols} FROM states WHERE id = :id AND deleted_at IS NULL", new { id = id.ToString() }))?.To();
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<ProjectState>> ListByProjectAsync(Guid projectId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -118,7 +128,10 @@ public sealed class StateStore(IDbConnectionFactory db) : IStateStore
     /// <summary>Writes only the given columns (name/color/group/sequence/default).</summary>
     public async Task UpdateFieldsAsync(Guid stateId, Dictionary<string, object?> fields, CancellationToken ct = default)
     {
-        if (fields.Count == 0) return;
+        if (fields.Count == 0)
+        {
+            return;
+        }
         using var c = await db.OpenAsync(ct);
         var p = new DynamicParameters();
         var sets = new List<string>();
@@ -134,14 +147,20 @@ public sealed class StateStore(IDbConnectionFactory db) : IStateStore
         await c.ExecuteAsync($"UPDATE states SET {string.Join(", ", sets)}, updated_at = :now WHERE id = :id AND deleted_at IS NULL", p);
     }
 
+    /// <inheritdoc />
     public async Task ReorderSequencesAsync(Guid projectId, IReadOnlyList<StateSequence> items, CancellationToken ct = default)
     {
-        if (items.Count == 0) return;
+        if (items.Count == 0)
+        {
+            return;
+        }
         using var c = await db.OpenAsync(ct);
         using var tx = c.BeginTransaction();
         foreach (var it in items)
+        {
             await c.ExecuteAsync("UPDATE states SET sequence = :seq, updated_at = :now WHERE id = :id AND project_id = :pid AND deleted_at IS NULL",
                 new { seq = it.Sequence, now = DateTime.UtcNow, id = it.Id.ToString(), pid = projectId.ToString() }, tx);
+        }
         tx.Commit();
     }
 
@@ -158,6 +177,7 @@ public sealed class StateStore(IDbConnectionFactory db) : IStateStore
         tx.Commit();
     }
 
+    /// <inheritdoc />
     public async Task SoftDeleteAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);

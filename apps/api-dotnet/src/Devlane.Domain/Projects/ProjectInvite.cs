@@ -18,6 +18,7 @@ public sealed class ProjectInvite
     public Guid? CreatedById { get; set; }
     public Guid? UpdatedById { get; set; }
 
+    /// <summary>Chuyển lời mời project thành object JSON để trả về client.</summary>
     public Dictionary<string, object?> ToJson()
     {
         var d = new Dictionary<string, object?>
@@ -30,7 +31,10 @@ public sealed class ProjectInvite
             ["token"] = Token,
         };
         ProjectJson.Put(d, "message", Message);
-        if (RespondedAt is not null) d["responded_at"] = ProjectJson.U(RespondedAt.Value);
+        if (RespondedAt is not null)
+        {
+            d["responded_at"] = ProjectJson.U(RespondedAt.Value);
+        }
         d["role"] = Role;
         d["created_at"] = ProjectJson.U(CreatedAt);
         d["updated_at"] = ProjectJson.U(UpdatedAt);

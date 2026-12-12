@@ -31,22 +31,41 @@ public sealed class Issue
     public string? Type { get; set; } = "task";
     public Guid? EstimatePointId { get; set; }
 
+    /// <summary>Chuyển issue thành object JSON để trả về client.</summary>
     public Dictionary<string, object?> ToJson()
     {
         var d = new Dictionary<string, object?> { ["id"] = Id, ["name"] = Name };
         IssueJson.Put(d, "description_html", DescriptionHtml);
         IssueJson.Put(d, "priority", Priority);
-        if (StartDate is not null) d["start_date"] = IssueJson.U(StartDate.Value.Date);
-        if (TargetDate is not null) d["target_date"] = IssueJson.U(TargetDate.Value.Date);
+        if (StartDate is not null)
+        {
+            d["start_date"] = IssueJson.U(StartDate.Value.Date);
+        }
+        if (TargetDate is not null)
+        {
+            d["target_date"] = IssueJson.U(TargetDate.Value.Date);
+        }
         d["sequence_id"] = SequenceId;
         d["project_id"] = ProjectId;
         d["workspace_id"] = WorkspaceId;
         IssueJson.Put(d, "state_id", StateId);
         IssueJson.Put(d, "parent_id", ParentId);
-        if (AssigneeIds is { Count: > 0 }) d["assignee_ids"] = AssigneeIds;
-        if (LabelIds is { Count: > 0 }) d["label_ids"] = LabelIds;
-        if (CycleIds is { Count: > 0 }) d["cycle_ids"] = CycleIds;
-        if (ModuleIds is { Count: > 0 }) d["module_ids"] = ModuleIds;
+        if (AssigneeIds is { Count: > 0 })
+        {
+            d["assignee_ids"] = AssigneeIds;
+        }
+        if (LabelIds is { Count: > 0 })
+        {
+            d["label_ids"] = LabelIds;
+        }
+        if (CycleIds is { Count: > 0 })
+        {
+            d["cycle_ids"] = CycleIds;
+        }
+        if (ModuleIds is { Count: > 0 })
+        {
+            d["module_ids"] = ModuleIds;
+        }
         d["created_at"] = IssueJson.U(CreatedAt);
         d["updated_at"] = IssueJson.U(UpdatedAt);
         IssueJson.Put(d, "created_by_id", CreatedById);

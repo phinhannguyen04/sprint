@@ -11,8 +11,10 @@ public sealed class ApiTokenStore(IDbConnectionFactory db) : IApiTokenStore
 {
     private const string Cols = "id, label, description, is_active, last_used, user_id, workspace_id, expired_at, created_at";
 
+    /// <summary>Sinh chuỗi token ngẫu nhiên.</summary>
     private static string NewToken() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
 
+    /// <inheritdoc />
     public async Task<string> CreateAsync(Guid userId, Guid? workspaceId, string label, string? description, DateTime? expiredAt, CancellationToken ct)
     {
         var plain = NewToken();
@@ -34,30 +36,35 @@ public sealed class ApiTokenStore(IDbConnectionFactory db) : IApiTokenStore
         return plain;
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<ApiToken>> ListByUserAsync(Guid userId, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
         return (await c.QueryAsync<ApiToken>($"SELECT {Cols} FROM api_tokens WHERE user_id = :u ORDER BY created_at DESC", new { u = userId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<ApiToken>> ListByWorkspaceAsync(Guid workspaceId, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
         return (await c.QueryAsync<ApiToken>($"SELECT {Cols} FROM api_tokens WHERE workspace_id = :w ORDER BY created_at DESC", new { w = workspaceId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<bool> DeleteAsync(Guid tokenId, Guid userId, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
         return await c.ExecuteAsync("DELETE FROM api_tokens WHERE id = :id AND user_id = :u", new { id = tokenId.ToString(), u = userId.ToString() }) > 0;
     }
 
+    /// <inheritdoc />
     public async Task<bool> DeleteByWorkspaceAsync(Guid tokenId, Guid workspaceId, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
         return await c.ExecuteAsync("DELETE FROM api_tokens WHERE id = :id AND workspace_id = :w", new { id = tokenId.ToString(), w = workspaceId.ToString() }) > 0;
     }
 
+    /// <inheritdoc />
     public async Task<ApiToken?> GetActiveByHashAsync(string hash, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -66,6 +73,7 @@ public sealed class ApiTokenStore(IDbConnectionFactory db) : IApiTokenStore
             new { h = hash, now = DateTime.UtcNow });
     }
 
+    /// <inheritdoc />
     public async Task UpdateLastUsedAsync(Guid id, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);

@@ -28,11 +28,26 @@ public sealed class Workspace
             ["owner_id"] = OwnerId,
             ["timezone"] = Timezone,
         };
-        if (!string.IsNullOrEmpty(Logo)) d["logo"] = Logo;
-        if (CreatedById is not null) d["created_by_id"] = CreatedById;
-        if (UpdatedById is not null) d["updated_by_id"] = UpdatedById;
-        if (!string.IsNullOrEmpty(OrganizationSize)) d["organization_size"] = OrganizationSize;
-        if (!string.IsNullOrEmpty(BackgroundColor)) d["background_color"] = BackgroundColor;
+        if (!string.IsNullOrEmpty(Logo))
+        {
+            d["logo"] = Logo;
+        }
+        if (CreatedById is not null)
+        {
+            d["created_by_id"] = CreatedById;
+        }
+        if (UpdatedById is not null)
+        {
+            d["updated_by_id"] = UpdatedById;
+        }
+        if (!string.IsNullOrEmpty(OrganizationSize))
+        {
+            d["organization_size"] = OrganizationSize;
+        }
+        if (!string.IsNullOrEmpty(BackgroundColor))
+        {
+            d["background_color"] = BackgroundColor;
+        }
         return d;
     }
 }

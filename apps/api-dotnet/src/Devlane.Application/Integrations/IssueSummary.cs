@@ -10,6 +10,7 @@ public sealed class IssueSummary
     public int Draft { get; set; }
     public string LatestState { get; set; } = "";
 
+    /// <summary>Chuyển số liệu tổng hợp thành object JSON.</summary>
     public Dictionary<string, object?> ToJson() => new()
     {
         ["issue_id"] = IssueId,

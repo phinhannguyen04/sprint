@@ -23,6 +23,7 @@ public sealed class GitHubWebhookController(
     ILoggerFactory loggerFactory
 ) : IntegrationsControllerBase
 {
+    /// <summary>API: nhận webhook từ GitHub và xác minh chữ ký.</summary>
     [HttpPost("webhooks/github")]
     public async Task<IResult> Receive()
     {
@@ -32,15 +33,22 @@ public sealed class GitHubWebhookController(
         try
         {
             using var ms = new MemoryStream();
-            var buf = new byte[81920]; int n;
+            var buf = new byte[81920];
+            int n;
             while ((n = await Request.Body.ReadAsync(buf, HttpContext.RequestAborted)) > 0)
             {
                 ms.Write(buf, 0, n);
-                if (ms.Length > max) return Err(413, "Payload too large");
+                if (ms.Length > max)
+                {
+                    return Err(413, "Payload too large");
+                }
             }
             body = ms.ToArray();
         }
-        catch (Exception e) when (e is IOException or BadHttpRequestException) { return Err(400, "Failed to read body"); }
+        catch (Exception e) when (e is IOException or BadHttpRequestException)
+        {
+            return Err(400, "Failed to read body");
+        }
 
         var secret = await integrationService.GitHubWebhookSecretAsync(HttpContext.RequestAborted);
         var sigErr = GitHubSignature.Verify(secret, body, Request.Headers["X-Hub-Signature-256"].ToString());
@@ -51,9 +59,18 @@ public sealed class GitHubWebhookController(
         }
         var evt = Request.Headers["X-GitHub-Event"].ToString();
         var delivery = Request.Headers["X-GitHub-Delivery"].ToString();
-        if (evt == "" || delivery == "") return Err(400, "Missing event headers");
-        try { await githubEventService.HandleAsync(evt, delivery, body, HttpContext.RequestAborted); }
-        catch (Exception e) when (e is not OperationCanceledException) { log.LogWarning("github webhook processing error event={Event}: {Error}", evt, e.Message); }
+        if (evt == "" || delivery == "")
+        {
+            return Err(400, "Missing event headers");
+        }
+        try
+        {
+            await githubEventService.HandleAsync(evt, delivery, body, HttpContext.RequestAborted);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            log.LogWarning("github webhook processing error event={Event}: {Error}", evt, e.Message);
+        }
         return Results.Ok(new { ok = true }); // always 200: failures are recorded in github_webhook_events
     }
 }

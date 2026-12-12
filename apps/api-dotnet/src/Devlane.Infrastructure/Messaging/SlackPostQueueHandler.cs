@@ -14,23 +14,46 @@ public sealed class SlackPostQueueHandler(IIntegrationStore integrations, ILogge
     private static readonly HttpClient Http = new();
     public string Queue => Queues.Slack;
 
+    /// <inheritdoc />
     public async Task HandleAsync(byte[] body, CancellationToken ct)
     {
         using var doc = JsonDocument.Parse(body);
-        if (doc.RootElement.GetProperty("type").GetString() != Queues.TaskSlackPost) return;
+        if (doc.RootElement.GetProperty("type").GetString() != Queues.TaskSlackPost)
+        {
+            return;
+        }
         var p = doc.RootElement.GetProperty("payload").Deserialize<SlackPostPayload>()!;
-        if (!Guid.TryParse(p.WorkspaceIntegrationId, out var wiId)) throw new InvalidOperationException("invalid workspace integration ID");
+        if (!Guid.TryParse(p.WorkspaceIntegrationId, out var wiId))
+        {
+            throw new InvalidOperationException("invalid workspace integration ID");
+        }
         var wi = await integrations.GetWiByIdAsync(wiId, ct);
         var raw = wi is null ? null : IntegrationJson.Obj(wi.Config)?["bot_token"] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
-        if (wi is null || string.IsNullOrEmpty(raw)) throw new InvalidOperationException("workspace integration not found or has no bot_token");
+        if (wi is null || string.IsNullOrEmpty(raw))
+        {
+            throw new InvalidOperationException("workspace integration not found or has no bot_token");
+        }
         string token;
-        try { token = InstanceCrypto.Decrypt(raw); } catch { token = ""; }
-        if (token == "") throw new InvalidOperationException("failed to decrypt workspace integration bot token");
+        try
+        {
+            token = InstanceCrypto.Decrypt(raw);
+        }
+        catch
+        {
+            token = "";
+        }
+        if (token == "")
+        {
+            throw new InvalidOperationException("failed to decrypt workspace integration bot token");
+        }
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(TimeSpan.FromSeconds(15));
         var payload = new Dictionary<string, object?> { ["channel"] = p.ChannelId, ["text"] = p.Text };
-        if (p.Blocks is not null) payload["blocks"] = p.Blocks;
+        if (p.Blocks is not null)
+        {
+            payload["blocks"] = p.Blocks;
+        }
         using var req = new HttpRequestMessage(HttpMethod.Post, "https://slack.com/api/chat.postMessage")
         {
             Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json"),

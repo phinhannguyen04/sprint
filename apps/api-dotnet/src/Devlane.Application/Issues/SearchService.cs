@@ -14,7 +14,10 @@ public sealed class SearchService(ISearchStore search, IWorkspaceStore workspace
         var w = await workspaces.GetBySlugAsync(slug, ct) ?? throw new IssueException(IssueError.Denied);
         var role = await workspaces.GetMemberRoleAsync(w.Id, userId, ct) ?? throw new IssueException(IssueError.Denied);
         var q = query.Trim();
-        if (q == "") return new SearchResults();
+        if (q == "")
+        {
+            return new SearchResults();
+        }
         return await search.SearchAsync(w.Id, q, projectId, PerGroupLimit, userId, role >= Roles.Admin, ct);
     }
 }

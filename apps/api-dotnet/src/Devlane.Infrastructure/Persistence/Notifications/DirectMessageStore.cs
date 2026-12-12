@@ -9,6 +9,7 @@ public sealed class DirectMessageStore(IDbConnectionFactory db) : IDirectMessage
 {
     private const string Cols = "id, workspace_id, sender_id, receiver_id, body, read_at, created_at, updated_at";
 
+    /// <inheritdoc />
     public async Task CreateAsync(DirectMessage m, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -17,18 +18,28 @@ public sealed class DirectMessageStore(IDbConnectionFactory db) : IDirectMessage
             "INSERT INTO direct_messages (id, workspace_id, sender_id, receiver_id, body) VALUES (:id, :ws, :s, :r, :body)",
             new { id = m.Id.ToString(), ws = m.WorkspaceId.ToString(), s = m.SenderId.ToString(), r = m.ReceiverId.ToString(), body = new ClobParam(m.Body) });
         var fresh = await c.QuerySingleAsync<DirectMessage>($"SELECT {Cols} FROM direct_messages WHERE id = :id", new { id = m.Id.ToString() });
-        m.CreatedAt = fresh.CreatedAt; m.UpdatedAt = fresh.UpdatedAt;
+        m.CreatedAt = fresh.CreatedAt;
+        m.UpdatedAt = fresh.UpdatedAt;
     }
 
+    /// <inheritdoc />
     public async Task<List<DirectMessage>> ListBetweenAsync(Guid ws, Guid a, Guid b, DateTime? after, int limit, CancellationToken ct)
     {
         var sql = $@"SELECT {Cols} FROM direct_messages WHERE workspace_id = :ws
                      AND ((sender_id = :a AND receiver_id = :b) OR (sender_id = :b AND receiver_id = :a))";
-        if (after is not null) sql += " AND created_at > :after";
+        if (after is not null)
+        {
+            sql += " AND created_at > :after";
+        }
         sql += " ORDER BY created_at DESC FETCH FIRST :lim ROWS ONLY";
         var p = new DynamicParameters();
-        p.Add("ws", ws.ToString()); p.Add("a", a.ToString()); p.Add("b", b.ToString());
-        if (after is not null) p.Add("after", after.Value);
+        p.Add("ws", ws.ToString());
+        p.Add("a", a.ToString());
+        p.Add("b", b.ToString());
+        if (after is not null)
+        {
+            p.Add("after", after.Value);
+        }
         p.Add("lim", limit);
         using var c = await db.OpenAsync(ct);
         var list = (await c.QueryAsync<DirectMessage>(sql, p)).AsList();
@@ -36,6 +47,7 @@ public sealed class DirectMessageStore(IDbConnectionFactory db) : IDirectMessage
         return list;
     }
 
+    /// <inheritdoc />
     public async Task MarkThreadReadAsync(Guid ws, Guid me, Guid peer, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -45,6 +57,7 @@ public sealed class DirectMessageStore(IDbConnectionFactory db) : IDirectMessage
             new { now = DateTime.UtcNow, ws = ws.ToString(), me = me.ToString(), peer = peer.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task<long> CountUnreadAsync(Guid ws, Guid me, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -53,6 +66,7 @@ public sealed class DirectMessageStore(IDbConnectionFactory db) : IDirectMessage
             new { ws = ws.ToString(), me = me.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task<List<ConversationSummary>> ListConversationsAsync(Guid ws, Guid me, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);

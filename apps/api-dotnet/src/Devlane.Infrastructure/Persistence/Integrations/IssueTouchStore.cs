@@ -6,6 +6,7 @@ namespace Devlane.Infrastructure.Persistence.Integrations;
 /// <summary>The few direct issue/comment queries the GitHub integration needs (the Issues feature owns the real CRUD).</summary>
 public sealed class IssueTouchStore(IDbConnectionFactory db) : IIssueTouchStore
 {
+    /// <inheritdoc />
     public async Task<bool> ExistsInProjectAsync(Guid issueId, Guid projectId, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -13,6 +14,7 @@ public sealed class IssueTouchStore(IDbConnectionFactory db) : IIssueTouchStore
             new { p_id = issueId.ToString(), p_proj = projectId.ToString() }) > 0;
     }
 
+    /// <inheritdoc />
     public async Task<IssueHandle?> GetByProjectAndSequenceAsync(Guid projectId, int sequence, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -22,6 +24,7 @@ public sealed class IssueTouchStore(IDbConnectionFactory db) : IIssueTouchStore
         return r is null ? null : new IssueHandle(Guid.Parse(r.Value.Id), projectId, Guid.Parse(r.Value.WorkspaceId));
     }
 
+    /// <inheritdoc />
     public async Task CreateCommentAsync(IssueHandle issue, string html, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -39,6 +42,7 @@ public sealed class IssueTouchStore(IDbConnectionFactory db) : IIssueTouchStore
             });
     }
 
+    /// <inheritdoc />
     public async Task SetStateAsync(Guid issueId, Guid stateId, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);

@@ -10,6 +10,7 @@ public sealed class SlackLinkStore(IDbConnectionFactory db) : ISlackLinkStore
     private const string Cols = @"id, workspace_integration_id, project_id, workspace_id, channel_id, channel_name, events, actor_id, created_at, updated_at,
         created_by_id, updated_by_id";
 
+    /// <inheritdoc />
     public async Task<SlackChannelLinkRow?> GetByProjectAsync(Guid projectId, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -17,6 +18,7 @@ public sealed class SlackLinkStore(IDbConnectionFactory db) : ISlackLinkStore
             $"SELECT {Cols} FROM slack_channel_links WHERE project_id = :p_proj AND deleted_at IS NULL", new { p_proj = projectId.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task SoftDeleteAsync(Guid projectId, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -24,6 +26,7 @@ public sealed class SlackLinkStore(IDbConnectionFactory db) : ISlackLinkStore
             new { p_now = DateTime.UtcNow, p_proj = projectId.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task<SlackChannelLinkRow> CreateAsync(SlackChannelLinkRow l, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -44,6 +47,7 @@ public sealed class SlackLinkStore(IDbConnectionFactory db) : ISlackLinkStore
         return await c.QuerySingleAsync<SlackChannelLinkRow>($"SELECT {Cols} FROM slack_channel_links WHERE id = :p_id", new { p_id = l.Id.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task UpdateEventsAsync(Guid id, string eventsJson, Guid actorId, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);

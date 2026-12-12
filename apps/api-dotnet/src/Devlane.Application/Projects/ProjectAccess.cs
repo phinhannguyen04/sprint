@@ -11,8 +11,14 @@ public sealed record ProjectAccess(Project Project, Workspace Workspace, short W
     /// <summary>Effective role for admin actions: workspace role if admin/owner, else project role if admin+; otherwise Forbidden.</summary>
     public short CallerAdminRole()
     {
-        if (WorkspaceRole >= Roles.Admin) return WorkspaceRole;
-        if (ProjectRole is { } r && r >= Roles.Admin) return r;
+        if (WorkspaceRole >= Roles.Admin)
+        {
+            return WorkspaceRole;
+        }
+        if (ProjectRole is { } r && r >= Roles.Admin)
+        {
+            return r;
+        }
         throw new ProjectException(ProjectError.Forbidden);
     }
 }

@@ -27,32 +27,59 @@ public sealed class Cycle
     /// <summary>Raw JSON text of progress_snapshot (null/"{}" until completed).</summary>
     public string? ProgressSnapshot { get; set; }
 
+    /// <summary>Kiểm tra cycle đã có snapshot tiến độ hay chưa.</summary>
     public bool HasSnapshot()
     {
-        if (string.IsNullOrWhiteSpace(ProgressSnapshot)) return false;
-        try { return JsonNode.Parse(ProgressSnapshot) is JsonObject o && o.Count > 0; } catch { return false; }
+        if (string.IsNullOrWhiteSpace(ProgressSnapshot))
+        {
+            return false;
+        }
+        try
+        {
+            return JsonNode.Parse(ProgressSnapshot) is JsonObject o && o.Count > 0;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
+    /// <summary>Chuyển cycle thành object JSON để trả về client.</summary>
     public Dictionary<string, object?> ToJson()
     {
         var d = new Dictionary<string, object?> { ["id"] = Id, ["name"] = Name };
         ProjectJson.Put(d, "description", Description);
-        if (StartDate is { } s) d["start_date"] = ProjectJson.U(s);
-        if (EndDate is { } e) d["end_date"] = ProjectJson.U(e);
+        if (StartDate is { } s)
+        {
+            d["start_date"] = ProjectJson.U(s);
+        }
+        if (EndDate is { } e)
+        {
+            d["end_date"] = ProjectJson.U(e);
+        }
         d["status"] = Status ?? "";
         d["project_id"] = ProjectId;
         d["workspace_id"] = WorkspaceId;
-        if (IssueCount != 0) d["issue_count"] = IssueCount;
+        if (IssueCount != 0)
+        {
+            d["issue_count"] = IssueCount;
+        }
         d["created_at"] = ProjectJson.U(CreatedAt);
         d["updated_at"] = ProjectJson.U(UpdatedAt);
         ProjectJson.Put(d, "created_by_id", CreatedById);
         d["owned_by_id"] = OwnedById;
         ProjectJson.Put(d, "updated_by_id", UpdatedById);
         d["sort_order"] = SortOrder;
-        if (ArchivedAt is { } a) d["archived_at"] = ProjectJson.U(a);
+        if (ArchivedAt is { } a)
+        {
+            d["archived_at"] = ProjectJson.U(a);
+        }
         d["timezone"] = Timezone ?? "";
         d["version"] = Version;
-        if (HasSnapshot()) d["progress_snapshot"] = JsonNode.Parse(ProgressSnapshot!);
+        if (HasSnapshot())
+        {
+            d["progress_snapshot"] = JsonNode.Parse(ProgressSnapshot!);
+        }
         return d;
     }
 }

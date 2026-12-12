@@ -48,6 +48,7 @@ namespace Devlane.Infrastructure;
 
 public static class DependencyInjection
 {
+    /// <summary>Đăng ký toàn bộ thành phần của tầng Infrastructure vào DI.</summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, AppConfig cfg)
     {
         AddPersistence(services, cfg);
@@ -59,6 +60,7 @@ public static class DependencyInjection
     /// <summary>Applies the embedded SQL migrations that have not run yet.</summary>
     public static Task MigrateDatabaseAsync(AppConfig cfg, ILogger log) => Migrator.RunAsync(cfg.OracleConnectionString, log);
 
+    /// <summary>Đăng ký kết nối Oracle và các store.</summary>
     private static void AddPersistence(IServiceCollection services, AppConfig cfg)
     {
         DapperSetup.Configure();
@@ -105,6 +107,7 @@ public static class DependencyInjection
     }
 
     // Redis, RabbitMQ and MinIO are optional: each has a disabled implementation, so an outage only logs a warning.
+    /// <summary>Đăng ký các hạ tầng tuỳ chọn: Redis, RabbitMQ, lưu trữ file và consumer.</summary>
     private static void AddOptionalInfrastructure(IServiceCollection services, AppConfig cfg)
     {
         services.AddSingleton<IRedisService>(sp =>
@@ -133,6 +136,7 @@ public static class DependencyInjection
         services.AddHostedService<InfraWarmup>();
     }
 
+    /// <summary>Đăng ký các adapter bên ngoài: băm mật khẩu, bảng tính, email, HTTP client.</summary>
     private static void AddExternalClients(IServiceCollection services)
     {
         services.AddSingleton<IPasswordHasher, BcryptPasswordHasher>();

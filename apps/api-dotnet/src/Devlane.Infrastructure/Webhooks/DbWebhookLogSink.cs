@@ -6,6 +6,7 @@ namespace Devlane.Infrastructure.Webhooks;
 
 public sealed class DbWebhookLogSink(IDbConnectionFactory db) : IWebhookLogSink
 {
+    /// <inheritdoc />
     public async Task WriteAsync(WebhookDeliveryRecord r, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);

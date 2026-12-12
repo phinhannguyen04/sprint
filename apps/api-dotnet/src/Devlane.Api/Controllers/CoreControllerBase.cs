@@ -16,16 +16,34 @@ namespace Devlane.Api.Controllers;
 
 public abstract class CoreControllerBase : ControllerBase
 {
+    /// <summary>Trả về lỗi JSON dạng {"error": ...} với mã trạng thái.</summary>
     protected static IResult Err(int status, string msg) => Results.Json(new { error = msg }, statusCode: status);
     // Go maps NotFound and Forbidden to 404 on reads so workspace existence is not leaked.
+    /// <summary>Chạy một thao tác và chuyển lỗi workspace thành phản hồi HTTP.</summary>
     protected static async Task<IResult> Ws(Func<Task<IResult>> action, string failMsg)
     {
-        try { return await action(); }
-        catch (WorkspaceException e) when (e.Code is WsError.NotFound or WsError.Forbidden) { return Err(404, "Workspace not found"); }
-        catch (WorkspaceException e) when (e.Code == WsError.SlugInvalid) { return Err(400, "Invalid slug"); }
-        catch (WorkspaceException e) when (e.Code == WsError.SlugTaken) { return Err(409, "Slug already in use"); }
-        catch (Exception ex) when (ex is not OperationCanceledException) { return Err(500, failMsg); }
+        try
+        {
+            return await action();
+        }
+        catch (WorkspaceException e) when (e.Code is WsError.NotFound or WsError.Forbidden)
+        {
+            return Err(404, "Workspace not found");
+        }
+        catch (WorkspaceException e) when (e.Code == WsError.SlugInvalid)
+        {
+            return Err(400, "Invalid slug");
+        }
+        catch (WorkspaceException e) when (e.Code == WsError.SlugTaken)
+        {
+            return Err(409, "Slug already in use");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return Err(500, failMsg);
+        }
     }
+    /// <summary>Tạo tuỳ chọn cho cookie phiên.</summary>
     protected static CookieOptions CookieOpts(HttpContext ctx, TimeSpan? maxAge) => new()
     {
         Path = "/",
@@ -35,6 +53,7 @@ public abstract class CoreControllerBase : ControllerBase
         MaxAge = maxAge,
     };
     // Same JSON keys as Go userResponse (snake_case).
+    /// <summary>Chuyển người dùng thành object JSON trả về client.</summary>
     protected static Dictionary<string, object?> UserResponse(User u) => new()
     {
         ["id"] = u.Id.ToString(),

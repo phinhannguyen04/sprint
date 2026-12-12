@@ -16,16 +16,21 @@ public sealed class ExporterRow
     public Guid WorkspaceId { get; set; }
     public Guid InitiatedById { get; set; }
 
+    /// <summary>Chuyển bản ghi xuất dữ liệu thành object JSON để trả về client.</summary>
     public Dictionary<string, object?> ToJson()
     {
         var d = new Dictionary<string, object?>();
         d["id"] = Id;
         IntegrationJson.Put(d, "name", Name);
-        d["type"] = Type; d["provider"] = Provider; d["status"] = Status;
+        d["type"] = Type;
+        d["provider"] = Provider;
+        d["status"] = Status;
         IntegrationJson.Put(d, "reason", Reason);
         IntegrationJson.PutObj(d, "filters", IntegrationJson.Obj(Filters));
-        d["created_at"] = IntegrationJson.U(CreatedAt); d["updated_at"] = IntegrationJson.U(UpdatedAt);
-        d["workspace_id"] = WorkspaceId; d["initiated_by_id"] = InitiatedById;
+        d["created_at"] = IntegrationJson.U(CreatedAt);
+        d["updated_at"] = IntegrationJson.U(UpdatedAt);
+        d["workspace_id"] = WorkspaceId;
+        d["initiated_by_id"] = InitiatedById;
         return d;
     }
 }

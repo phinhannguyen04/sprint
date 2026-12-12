@@ -7,5 +7,6 @@ namespace Devlane.Application.Common.Interfaces;
 /// </summary>
 public interface IAttachmentDownloadAuthorizer
 {
+    /// <summary>Kiểm tra người dùng có được tải file đính kèm của issue hay không.</summary>
     Task<bool> AuthorizeDownloadAsync(Guid issueId, Guid assetId, Guid userId, CancellationToken ct);
 }

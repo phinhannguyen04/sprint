@@ -8,9 +8,13 @@ public sealed class WebhookPublisher(IWebhookStore webhooks, IQueuePublisher que
     // Whitelist doubles as the safe column name for the dynamic filter below.
     private static readonly HashSet<string> Events = ["project", "issue", "module", "cycle", "issue_comment"];
 
+    /// <inheritdoc />
     public async Task DispatchAsync(Guid workspaceId, string eventName, Dictionary<string, object?> payload, CancellationToken ct = default)
     {
-        if (!Events.Contains(eventName)) return;
+        if (!Events.Contains(eventName))
+        {
+            return;
+        }
         try
         {
             var hooks = await webhooks.ListActiveForEventAsync(workspaceId, eventName, ct);
@@ -25,14 +29,26 @@ public sealed class WebhookPublisher(IWebhookStore webhooks, IQueuePublisher que
                     Event = eventName,
                     Payload = payload,
                 };
-                if (queue.Enabled && await queue.PublishWebhookAsync(p, ct)) continue;
+                if (queue.Enabled && await queue.PublishWebhookAsync(p, ct))
+                {
+                    continue;
+                }
                 _ = Task.Run(async () =>
                 {
-                    try { await dispatcher.DeliverAsync(p); }
-                    catch (Exception e) { log.LogWarning("webhook direct delivery failed: {Error}", e.Message); }
+                    try
+                    {
+                        await dispatcher.DeliverAsync(p);
+                    }
+                    catch (Exception e)
+                    {
+                        log.LogWarning("webhook direct delivery failed: {Error}", e.Message);
+                    }
                 });
             }
         }
-        catch (Exception e) when (e is not OperationCanceledException) { log.LogWarning("webhook dispatch failed event={Event}: {Error}", eventName, e.Message); }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            log.LogWarning("webhook dispatch failed event={Event}: {Error}", eventName, e.Message);
+        }
     }
 }

@@ -13,6 +13,7 @@ public sealed class NotifPref
     public bool EmailMention { get; set; } = true;
     public bool EmailIssueCompleted { get; set; } = true;
 
+    /// <summary>Chuyển tuỳ chọn thông báo thành object JSON để trả về client.</summary>
     public object ToJson() => new Dictionary<string, object?>
     {
         ["property_change"] = PropertyChange,

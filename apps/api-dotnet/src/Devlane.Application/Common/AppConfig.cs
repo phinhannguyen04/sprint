@@ -29,6 +29,7 @@ public sealed class AppConfig
     public string OracleConnectionString =>
         $"User Id={DbUser};Password={DbPassword};Data Source={DbHost}:{DbPort}/{DbName}";
 
+    /// <summary>Đọc cấu hình từ biến môi trường, dùng giá trị mặc định khi thiếu và kiểm tra các bí mật bắt buộc ngoài môi trường development.</summary>
     public static AppConfig Load()
     {
         var env = E("ENV", "development");
@@ -58,17 +59,28 @@ public sealed class AppConfig
         if (env != "development")
         {
             var missing = new List<string>();
-            if (cfg.MagicCodeSecret == "") missing.Add("MAGIC_CODE_SECRET");
+            if (cfg.MagicCodeSecret == "")
+            {
+                missing.Add("MAGIC_CODE_SECRET");
+            }
             var key = Environment.GetEnvironmentVariable("INSTANCE_ENCRYPTION_KEY") ?? "";
-            if (key == "") missing.Add("INSTANCE_ENCRYPTION_KEY");
+            if (key == "")
+            {
+                missing.Add("INSTANCE_ENCRYPTION_KEY");
+            }
             if (missing.Count > 0)
+            {
                 throw new InvalidOperationException($"missing required production secrets [{string.Join(", ", missing)}]");
+            }
             if (key.Length < 16 || key is "change-me-generate-a-random-key" or "change-me" or "changeme")
+            {
                 throw new InvalidOperationException("INSTANCE_ENCRYPTION_KEY is a placeholder or too short");
+            }
         }
         return cfg;
     }
 
+    /// <summary>Đọc một biến môi trường, trả về giá trị mặc định nếu rỗng.</summary>
     private static string E(string k, string d) =>
         Environment.GetEnvironmentVariable(k) is { Length: > 0 } v ? v : d;
 }

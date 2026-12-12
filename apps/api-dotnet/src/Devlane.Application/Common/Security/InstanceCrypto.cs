@@ -11,16 +11,21 @@ public static class InstanceCrypto
 {
     private const string Prefix = "enc:";
 
+    /// <summary>Tạo khoá mã hoá từ biến INSTANCE_ENCRYPTION_KEY, null nếu chưa cấu hình.</summary>
     private static byte[]? Key()
     {
         var s = Environment.GetEnvironmentVariable("INSTANCE_ENCRYPTION_KEY");
         return string.IsNullOrEmpty(s) ? null : SHA256.HashData(Encoding.UTF8.GetBytes(s));
     }
 
+    /// <summary>Mã hoá AES-GCM một chuỗi bí mật; giữ nguyên nếu chưa có khoá hoặc chuỗi rỗng.</summary>
     public static string Encrypt(string plaintext)
     {
         var key = Key();
-        if (key is null || plaintext == "") return plaintext;
+        if (key is null || plaintext == "")
+        {
+            return plaintext;
+        }
         var nonce = RandomNumberGenerator.GetBytes(12);
         var data = Encoding.UTF8.GetBytes(plaintext);
         var ct = new byte[data.Length];
@@ -30,12 +35,19 @@ public static class InstanceCrypto
         return Prefix + Convert.ToBase64String([.. nonce, .. ct, .. tag]);
     }
 
+    /// <summary>Giải mã chuỗi có tiền tố mã hoá; chuỗi thường được trả về nguyên vẹn.</summary>
     public static string Decrypt(string value)
     {
-        if (value == "" || !value.StartsWith(Prefix, StringComparison.Ordinal)) return value;
+        if (value == "" || !value.StartsWith(Prefix, StringComparison.Ordinal))
+        {
+            return value;
+        }
         var key = Key() ?? throw new InvalidOperationException("INSTANCE_ENCRYPTION_KEY is not set but this value is encrypted");
         var raw = Convert.FromBase64String(value[Prefix.Length..]);
-        if (raw.Length < 12 + 16) throw new CryptographicException("ciphertext too short");
+        if (raw.Length < 12 + 16)
+        {
+            throw new CryptographicException("ciphertext too short");
+        }
         var nonce = raw[..12];
         var tag = raw[^16..];
         var ct = raw[12..^16];

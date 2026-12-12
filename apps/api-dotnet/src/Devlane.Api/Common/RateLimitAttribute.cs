@@ -11,6 +11,7 @@ namespace Devlane.Api.Common;
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class RateLimitAttribute(string prefix, int limit, int windowMinutes) : ActionFilterAttribute
 {
+    /// <inheritdoc />
     public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         if (await IsAllowedAsync(context.HttpContext))
@@ -23,6 +24,7 @@ public sealed class RateLimitAttribute(string prefix, int limit, int windowMinut
         context.Result = new EmptyResult();
     }
 
+    /// <summary>Kiểm tra request có còn trong giới hạn tần suất hay không; không có Redis thì luôn cho qua.</summary>
     private async Task<bool> IsAllowedAsync(HttpContext http)
     {
         var redis = http.RequestServices.GetService<IRedisService>();

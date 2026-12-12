@@ -12,6 +12,7 @@ public sealed class ProjectMember
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
+    /// <summary>Chuyển thành viên project thành object JSON để trả về client.</summary>
     public Dictionary<string, object?> ToJson() => new()
     {
         ["id"] = Id,

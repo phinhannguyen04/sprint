@@ -4,6 +4,7 @@ public sealed class IssueException(IssueError code) : Exception(Msg(code))
 {
     public IssueError Code { get; } = code;
 
+    /// <summary>Trả về thông điệp tương ứng với mã lỗi issue.</summary>
     private static string Msg(IssueError c) => c switch
     {
         IssueError.InvalidState => "invalid state for project",

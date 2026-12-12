@@ -11,10 +11,14 @@ public sealed class CycleStore(IDbConnectionFactory db) : ICycleStore
     private const string Cols = @"id, name, description, start_date, end_date, status, project_id, workspace_id, created_at, updated_at, created_by_id,
         owned_by_id, updated_by_id, sort_order, archived_at, timezone, version, progress_snapshot";
 
+    /// <inheritdoc />
     public async Task CreateAsync(Cycle cy, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
-        if (cy.Id == Guid.Empty) cy.Id = Guid.NewGuid();
+        if (cy.Id == Guid.Empty)
+        {
+            cy.Id = Guid.NewGuid();
+        }
         cy.CreatedAt = cy.UpdatedAt = DateTime.UtcNow;
         await c.ExecuteAsync(
             @"INSERT INTO cycles (id, name, description, start_date, end_date, status, project_id, workspace_id, created_at, updated_at, created_by_id,
@@ -40,12 +44,14 @@ public sealed class CycleStore(IDbConnectionFactory db) : ICycleStore
             });
     }
 
+    /// <inheritdoc />
     public async Task<Cycle?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
         return await c.QueryFirstOrDefaultAsync<Cycle>($"SELECT {Cols} FROM cycles WHERE id = :id AND deleted_at IS NULL", new { id = id.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Cycle>> ListByProjectAsync(Guid projectId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -53,6 +59,7 @@ public sealed class CycleStore(IDbConnectionFactory db) : ICycleStore
             new { pid = projectId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task UpdateAsync(Cycle cy, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -73,17 +80,20 @@ public sealed class CycleStore(IDbConnectionFactory db) : ICycleStore
             });
     }
 
+    /// <inheritdoc />
     public async Task DeleteAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
         await c.ExecuteAsync("UPDATE cycles SET deleted_at = :now WHERE id = :id AND deleted_at IS NULL", new { now = DateTime.UtcNow, id = id.ToString() });
     }
 
+    /// <inheritdoc />
     public Task AddCycleIssueAsync(Guid cycleId, Guid issueId, Guid projectId, Guid workspaceId, Guid? by, CancellationToken ct = default) =>
         WithConn(async (c, tx) => await UpsertAsync(c, tx, cycleId, issueId, projectId, workspaceId, by), ct);
 
     private sealed class LinkRow { public Guid Id { get; set; } public DateTime? DeletedAt { get; set; } }
 
+    /// <summary>Mở kết nối và chạy một thao tác trên đó.</summary>
     private async Task WithConn(Func<IDbConnection, IDbTransaction?, Task> f, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -99,7 +109,10 @@ public sealed class CycleStore(IDbConnectionFactory db) : ICycleStore
         var now = DateTime.UtcNow;
         if (ex is { } e)
         {
-            if (e.DeletedAt is null) return;
+            if (e.DeletedAt is null)
+            {
+                return;
+            }
             await c.ExecuteAsync(
                 "UPDATE cycle_issues SET project_id = :pid, workspace_id = :ws, created_by_id = :cb, deleted_at = NULL, updated_at = :now WHERE id = :id",
                 new { pid = projectId.ToString(), ws = workspaceId.ToString(), cb = by?.ToString(), now, id = e.Id.ToString() }, tx);
@@ -111,6 +124,7 @@ public sealed class CycleStore(IDbConnectionFactory db) : ICycleStore
             new { id = Guid.NewGuid().ToString(), cid = cycleId.ToString(), iid = issueId.ToString(), pid = projectId.ToString(), ws = workspaceId.ToString(), now, cb = by?.ToString() }, tx);
     }
 
+    /// <inheritdoc />
     public async Task RemoveCycleIssueAsync(Guid cycleId, Guid issueId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -118,6 +132,7 @@ public sealed class CycleStore(IDbConnectionFactory db) : ICycleStore
             new { now = DateTime.UtcNow, cid = cycleId.ToString(), iid = issueId.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task<List<Guid>> ListCycleIssueIdsAsync(Guid cycleId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -147,6 +162,7 @@ public sealed class CycleStore(IDbConnectionFactory db) : ICycleStore
         return moved;
     }
 
+    /// <inheritdoc />
     public async Task<Dictionary<Guid, int>> CountByProjectAsync(Guid projectId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -155,12 +171,14 @@ public sealed class CycleStore(IDbConnectionFactory db) : ICycleStore
         return rows.ToDictionary(r => r.Owner, r => r.Cnt);
     }
 
+    /// <inheritdoc />
     public async Task<int> CountAsync(Guid cycleId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
         return await c.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM cycle_issues WHERE cycle_id = :cid AND deleted_at IS NULL", new { cid = cycleId.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task<Dictionary<string, int>> StateDistributionAsync(Guid cycleId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -171,10 +189,14 @@ public sealed class CycleStore(IDbConnectionFactory db) : ICycleStore
               WHERE ci.cycle_id = :cid AND ci.deleted_at IS NULL
               GROUP BY ci.cycle_id, COALESCE(st.""group"", 'backlog')", new { cid = cycleId.ToString() });
         var m = Sql.NewDist();
-        foreach (var r in rows) m[r.Grp ?? "backlog"] = r.Cnt;
+        foreach (var r in rows)
+        {
+            m[r.Grp ?? "backlog"] = r.Cnt;
+        }
         return m;
     }
 
+    /// <inheritdoc />
     public async Task<Dictionary<Guid, Dictionary<string, int>>> DistributionByProjectAsync(Guid projectId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -201,6 +223,7 @@ public sealed class CycleStore(IDbConnectionFactory db) : ICycleStore
         return new SortedDictionary<string, int>(rows.ToDictionary(r => r.Dt, r => r.Cnt), StringComparer.Ordinal);
     }
 
+    /// <inheritdoc />
     public async Task<Guid?> IssueProjectAsync(Guid issueId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);

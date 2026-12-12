@@ -16,29 +16,50 @@ public sealed class AttachmentService(
     IAttachmentStore store, IssueService issueSvc, IIssueStore issues, IObjectStorage storage,
     IWorkspaceStore workspaces, IProjectStore projects, ILogger<AttachmentService> log) : IAttachmentDownloadAuthorizer
 {
+    /// <summary>Bảo đảm người dùng có quyền với issue thuộc project.</summary>
     private async Task<Issue> EnsureIssueAccessAsync(string slug, Guid projectId, Guid issueId, Guid userId, CancellationToken ct)
     {
         await issueSvc.EnsureProjectAccessAsync(slug, projectId, userId, ct);
         var issue = await issues.GetByIdAsync(issueId, ct);
-        if (issue is null || issue.ProjectId != projectId) throw new IssueException(IssueError.AttachmentNotFound);
+        if (issue is null || issue.ProjectId != projectId)
+        {
+            throw new IssueException(IssueError.AttachmentNotFound);
+        }
         return issue;
     }
 
+    /// <inheritdoc />
     public async Task<bool> AuthorizeDownloadAsync(Guid issueId, Guid assetId, Guid userId, CancellationToken ct)
     {
         var att = await store.GetByAssetAsync(assetId, issueId, ct);
-        if (att is null) return false;
+        if (att is null)
+        {
+            return false;
+        }
         var role = await workspaces.GetMemberRoleAsync(att.WorkspaceId, userId, ct);
-        if (role is null) return false;
+        if (role is null)
+        {
+            return false;
+        }
         var p = await projects.GetByIdAsync(att.ProjectId, ct);
-        if (p is null) return false;
-        if (p.Network != ProjectNetwork.Public && role < Roles.Admin && await projects.GetMemberAsync(att.ProjectId, userId, ct) is null) return false;
+        if (p is null)
+        {
+            return false;
+        }
+        if (p.Network != ProjectNetwork.Public && role < Roles.Admin && await projects.GetMemberAsync(att.ProjectId, userId, ct) is null)
+        {
+            return false;
+        }
         return true;
     }
 
+    /// <summary>Khởi tạo việc tải file đính kèm và trả về URL tải lên có chữ ký.</summary>
     public async Task<Dictionary<string, object?>> InitiateUploadAsync(string slug, Guid projectId, Guid issueId, Guid userId, string name, double size, string contentType, CancellationToken ct)
     {
-        if (!storage.Enabled) throw new IssueException(IssueError.StorageNotConfigured);
+        if (!storage.Enabled)
+        {
+            throw new IssueException(IssueError.StorageNotConfigured);
+        }
         var issue = await EnsureIssueAccessAsync(slug, projectId, issueId, userId, ct);
         var assetId = Guid.NewGuid();
         var objectName = $"attachments/{issueId}/{assetId}";
@@ -69,15 +90,23 @@ public sealed class AttachmentService(
         };
     }
 
+    /// <summary>Xác nhận file đã được tải lên.</summary>
     public async Task ConfirmUploadAsync(string slug, Guid projectId, Guid issueId, Guid assetId, Guid userId, CancellationToken ct)
     {
         await EnsureIssueAccessAsync(slug, projectId, issueId, userId, ct);
         var asset = await store.GetAssetAsync(assetId, ct);
-        if (asset is null || asset.IssueId != issueId) throw new IssueException(IssueError.AttachmentNotFound);
+        if (asset is null || asset.IssueId != issueId)
+        {
+            throw new IssueException(IssueError.AttachmentNotFound);
+        }
         await store.MarkUploadedAsync(assetId, asset.Asset, ct);
-        if (await issues.GetByIdAsync(issueId, ct) is { } issue) await issueSvc.RecordActivityAsync(issue, userId, "attachment_added", "", asset.Name() ?? "", ct);
+        if (await issues.GetByIdAsync(issueId, ct) is { } issue)
+        {
+            await issueSvc.RecordActivityAsync(issue, userId, "attachment_added", "", asset.Name() ?? "", ct);
+        }
     }
 
+    /// <summary>Liệt kê file đính kèm của issue.</summary>
     public async Task<List<Dictionary<string, object?>>> ListAsync(string slug, Guid projectId, Guid issueId, Guid userId, CancellationToken ct)
     {
         await EnsureIssueAccessAsync(slug, projectId, issueId, userId, ct);
@@ -86,7 +115,10 @@ public sealed class AttachmentService(
         var res = new List<Dictionary<string, object?>>();
         foreach (var att in atts)
         {
-            if (!map.TryGetValue(att.AssetId, out var asset)) continue;
+            if (!map.TryGetValue(att.AssetId, out var asset))
+            {
+                continue;
+            }
             var by = att.CreatedById?.ToString() ?? "";
             res.Add(new()
             {
@@ -103,17 +135,30 @@ public sealed class AttachmentService(
         return res;
     }
 
+    /// <summary>Xoá một file đính kèm của issue.</summary>
     public async Task DeleteAsync(string slug, Guid projectId, Guid issueId, Guid assetId, Guid userId, CancellationToken ct)
     {
         await EnsureIssueAccessAsync(slug, projectId, issueId, userId, ct);
         var asset = await store.GetAssetAsync(assetId, ct);
-        if (asset is null || asset.IssueId != issueId) throw new IssueException(IssueError.AttachmentNotFound);
+        if (asset is null || asset.IssueId != issueId)
+        {
+            throw new IssueException(IssueError.AttachmentNotFound);
+        }
         await store.SoftDeleteAsync(assetId, issueId, ct);
         if (storage.Enabled && asset.IsUploaded && asset.Asset != "")
         {
-            try { await storage.DeleteAsync(asset.Asset, ct); }
-            catch (Exception ex) when (ex is not OperationCanceledException) { log.LogWarning("object delete failed: {Error}", ex.Message); }
+            try
+            {
+                await storage.DeleteAsync(asset.Asset, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                log.LogWarning("object delete failed: {Error}", ex.Message);
+            }
         }
-        if (await issues.GetByIdAsync(issueId, ct) is { } issue) await issueSvc.RecordActivityAsync(issue, userId, "attachment_removed", asset.Name() ?? "", "", ct);
+        if (await issues.GetByIdAsync(issueId, ct) is { } issue)
+        {
+            await issueSvc.RecordActivityAsync(issue, userId, "attachment_removed", asset.Name() ?? "", "", ct);
+        }
     }
 }

@@ -9,6 +9,7 @@ namespace Devlane.Infrastructure.Persistence;
 /// </summary>
 public static class DapperSetup
 {
+    /// <summary>Cấu hình Dapper: ánh xạ tên gạch dưới và kiểu Guid.</summary>
     public static void Configure()
     {
         DefaultTypeMap.MatchNamesWithUnderscores = true;
@@ -19,13 +20,17 @@ public static class DapperSetup
     // Read-only: Dapper marks handled types DbType.Object, which ODP.NET rejects, so never bind a Guid parameter.
     private sealed class GuidReadHandler : SqlMapper.TypeHandler<Guid>
     {
+        /// <inheritdoc />
         public override Guid Parse(object value) => Guid.Parse((string)value);
+        /// <inheritdoc />
         public override void SetValue(IDbDataParameter p, Guid v) => throw new NotSupportedException("Pass Guid parameters as v.ToString()");
     }
 
     private sealed class NullableGuidReadHandler : SqlMapper.TypeHandler<Guid?>
     {
+        /// <inheritdoc />
         public override Guid? Parse(object value) => value is null or DBNull ? null : Guid.Parse((string)value);
+        /// <inheritdoc />
         public override void SetValue(IDbDataParameter p, Guid? v) => throw new NotSupportedException("Pass Guid parameters as v.ToString()");
     }
 }

@@ -17,6 +17,7 @@ public sealed class WorkspaceMembersController(
     MemberInviteService memberInviteService
 ) : WorkspaceExtrasControllerBase
 {
+    /// <summary>API: rời workspace.</summary>
     [HttpPost("api/workspaces/{slug}/members/leave/")]
     public Task<IResult> LeaveWorkspace([FromRoute] string slug) =>
         Run(async () =>
@@ -30,36 +31,59 @@ public sealed class WorkspaceMembersController(
             _ => null,
         });
 
+    /// <summary>API: lấy một thành viên workspace.</summary>
     [HttpGet("api/workspaces/{slug}/members/{pk}/")]
     public Task<IResult> GetMember([FromRoute] string slug, [FromRoute] string pk)
     {
-        if (!Guid.TryParse(pk, out var id)) return Fr(Er(400, "Invalid member id"));
+        if (!Guid.TryParse(pk, out var id))
+        {
+            return Fr(Er(400, "Invalid member id"));
+        }
         return Run(async () => Results.Ok((await memberInviteService.GetMemberAsync(slug, id, HttpContext.Me().Id, HttpContext.RequestAborted)).ToJson()), "Failed to get member", MemberMap);
     }
 
+    /// <summary>API: đổi vai trò thành viên workspace.</summary>
     [HttpPatch("api/workspaces/{slug}/members/{pk}/")]
     public async Task<IResult> UpdateMember([FromRoute] string slug, [FromRoute] string pk)
     {
-        if (!Guid.TryParse(pk, out var id)) return Er(400, "Invalid member id");
+        if (!Guid.TryParse(pk, out var id))
+        {
+            return Er(400, "Invalid member id");
+        }
         var b = await Body<RoleBody>(HttpContext);
-        if (b?.Role is null) return Invalid("role required");
+        if (b?.Role is null)
+        {
+            return Invalid("role required");
+        }
         return await Run(async () => Results.Ok((await memberInviteService.UpdateMemberRoleAsync(slug, id, HttpContext.Me().Id, b.Role.Value, HttpContext.RequestAborted)).ToJson()),
             "Failed to update member", MemberMap);
     }
 
+    /// <summary>API: gỡ thành viên khỏi workspace.</summary>
     [HttpDelete("api/workspaces/{slug}/members/{pk}/")]
     public Task<IResult> DeleteMember([FromRoute] string slug, [FromRoute] string pk)
     {
-        if (!Guid.TryParse(pk, out var id)) return Fr(Er(400, "Invalid member id"));
-        return Run(async () => { await memberInviteService.DeleteMemberAsync(slug, id, HttpContext.Me().Id, HttpContext.RequestAborted); return Results.NoContent(); },
+        if (!Guid.TryParse(pk, out var id))
+        {
+            return Fr(Er(400, "Invalid member id"));
+        }
+        return Run(async () =>
+{
+    await memberInviteService.DeleteMemberAsync(slug, id, HttpContext.Me().Id, HttpContext.RequestAborted);
+    return Results.NoContent();
+},
             "Failed to remove member", MemberMap);
     }
 
+    /// <summary>API: tham gia workspace bằng token.</summary>
     [HttpPost("api/workspaces/join/")]
     public async Task<IResult> JoinWorkspaces()
     {
         var b = await Body<JoinBody>(HttpContext);
-        if (b is null || string.IsNullOrEmpty(b.Token)) return Invalid("token required");
+        if (b is null || string.IsNullOrEmpty(b.Token))
+        {
+            return Invalid("token required");
+        }
         return await Run(async () => Results.Ok((await memberInviteService.JoinByTokenAsync(b.Token, HttpContext.Me().Id, HttpContext.RequestAborted)).ToJson()), "Failed to join workspace", JoinMap);
     }
 }

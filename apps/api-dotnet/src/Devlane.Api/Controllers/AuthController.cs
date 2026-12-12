@@ -21,6 +21,7 @@ public sealed class AuthController(
     AuthService authService
 ) : CoreControllerBase
 {
+    /// <summary>API: đăng nhập bằng email, mật khẩu và đặt cookie phiên.</summary>
     [HttpPost("auth/sign-in/")]
     [RateLimit("signin", 20, 15)]
     public async Task<IResult> SignIn(
@@ -28,7 +29,9 @@ public sealed class AuthController(
     )
     {
         if (req is null || string.IsNullOrWhiteSpace(req.Email) || string.IsNullOrEmpty(req.Password))
+        {
             return Results.BadRequest(new { error = "Invalid request" });
+        }
         try
         {
             var (key, user) = await authService.SignInAsync(req.Email, req.Password, HttpContext.RequestAborted);
@@ -45,11 +48,15 @@ public sealed class AuthController(
         }
     }
 
+    /// <summary>API: đăng xuất và xoá cookie phiên.</summary>
     [HttpPost("auth/sign-out/")]
     public async Task<IResult> SignOutSession()
     {
         var key = SessionAuth.SessionKey(HttpContext);
-        if (key != "") await authService.SignOutAsync(key, HttpContext.RequestAborted);
+        if (key != "")
+        {
+            await authService.SignOutAsync(key, HttpContext.RequestAborted);
+        }
         Response.Cookies.Delete(SessionAuth.CookieName, CookieOpts(HttpContext, null));
         return Results.NoContent();
     }

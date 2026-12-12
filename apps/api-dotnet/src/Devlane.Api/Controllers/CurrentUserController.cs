@@ -20,6 +20,7 @@ public sealed class CurrentUserController(
     IInstanceSettings instanceSettings
 ) : CoreControllerBase
 {
+    /// <summary>API: lấy thông tin người dùng đang đăng nhập.</summary>
     [HttpGet("api/users/me/")]
     public async Task<IResult> GetMe()
     {

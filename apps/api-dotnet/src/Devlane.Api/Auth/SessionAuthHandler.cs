@@ -24,6 +24,7 @@ public sealed class SessionAuthHandler(
 {
     private const string ScopeDeniedKey = "token_scope_denied";
 
+    /// <summary>Gắn người dùng vào request và trả về kết quả xác thực thành công.</summary>
     private AuthenticateResult Ok(User user)
     {
         Context.Items[SessionAuth.UserItemKey] = user;
@@ -31,13 +32,17 @@ public sealed class SessionAuthHandler(
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(id), Scheme.Name));
     }
 
+    /// <inheritdoc />
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         var ct = Context.RequestAborted;
         if (Request.Cookies.TryGetValue(SessionAuth.CookieName, out var cookie) && cookie != "")
         {
             var u = await auth.UserFromSessionAsync(cookie, ct);
-            if (u is not null) return Ok(u);
+            if (u is not null)
+            {
+                return Ok(u);
+            }
         }
 
         var h = Request.Headers.Authorization.ToString();
@@ -62,11 +67,15 @@ public sealed class SessionAuthHandler(
                 return Ok(tokUser);
             }
             var su = await auth.UserFromSessionAsync(bearer, ct);
-            if (su is not null) return Ok(su);
+            if (su is not null)
+            {
+                return Ok(su);
+            }
         }
         return AuthenticateResult.NoResult();
     }
 
+    /// <inheritdoc />
     protected override async Task HandleChallengeAsync(AuthenticationProperties properties)
     {
         var denied = Context.Items.ContainsKey(ScopeDeniedKey);

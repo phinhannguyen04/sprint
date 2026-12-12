@@ -16,22 +16,32 @@ public sealed class StateService(IStateStore ss, ProjectService projects)
         ("Cancelled", "#9AA4BC", 55000, "cancelled", false),
     ];
 
+    /// <summary>Kiểm tra quyền truy cập project của người dùng.</summary>
     private Task<ProjectAccess> Access(string slug, Guid projectId, Guid userId, CancellationToken ct) =>
         projects.GetWithRoleAsync(slug, projectId, userId, ct, wsMissingIsForbidden: true);
 
+    /// <summary>Liệt kê trạng thái của project, tạo bộ mặc định nếu chưa có.</summary>
     public async Task<IReadOnlyList<ProjectState>> ListAsync(string slug, Guid projectId, Guid userId, CancellationToken ct)
     {
         var a = await Access(slug, projectId, userId, ct);
         var list = await ss.ListByProjectAsync(projectId, ct);
-        if (list.Count > 0) return list;
+        if (list.Count > 0)
+        {
+            return list;
+        }
         await EnsureDefaultsAsync(projectId, a.Workspace.Id, ct);
         return await ss.ListByProjectAsync(projectId, ct);
     }
 
+    /// <summary>Tạo các trạng thái mặc định cho project chưa có trạng thái.</summary>
     private async Task EnsureDefaultsAsync(Guid projectId, Guid workspaceId, CancellationToken ct)
     {
-        if ((await ss.ListByProjectAsync(projectId, ct)).Count > 0) return;
+        if ((await ss.ListByProjectAsync(projectId, ct)).Count > 0)
+        {
+            return;
+        }
         foreach (var d in Defaults)
+        {
             await ss.RestoreOrCreateByNameAndProjectAsync(new ProjectState
             {
                 Id = Guid.NewGuid(),
@@ -43,6 +53,7 @@ public sealed class StateService(IStateStore ss, ProjectService projects)
                 ProjectId = projectId,
                 WorkspaceId = workspaceId,
             }, ct);
+        }
     }
 
     /// <summary>Seeds the default workflow states for a project that has none.</summary>
@@ -52,6 +63,7 @@ public sealed class StateService(IStateStore ss, ProjectService projects)
         await EnsureDefaultsAsync(projectId, a.Workspace.Id, ct);
     }
 
+    /// <summary>Tạo trạng thái mới trong project.</summary>
     public async Task<ProjectState> CreateAsync(string slug, Guid projectId, Guid userId, string name, string color, string group, CancellationToken ct)
     {
         var a = await Access(slug, projectId, userId, ct);
@@ -68,28 +80,53 @@ public sealed class StateService(IStateStore ss, ProjectService projects)
         return st;
     }
 
+    /// <summary>Lấy một trạng thái thuộc project; ném lỗi nếu không tìm thấy.</summary>
     public async Task<ProjectState> GetByIdAsync(string slug, Guid projectId, Guid stateId, Guid userId, CancellationToken ct)
     {
         await Access(slug, projectId, userId, ct);
         var st = await ss.GetByIdAsync(stateId, ct);
-        if (st is null || st.ProjectId != projectId) throw new ProjectException(ProjectError.StateNotFound);
+        if (st is null || st.ProjectId != projectId)
+        {
+            throw new ProjectException(ProjectError.StateNotFound);
+        }
         return st;
     }
 
+    /// <summary>Cập nhật các trường được gửi lên của trạng thái.</summary>
     public async Task<ProjectState> UpdateAsync(string slug, Guid projectId, Guid stateId, Guid userId,
         string? name, string? color, string? group, double? sequence, bool? isDefault, CancellationToken ct)
     {
         var st = await GetByIdAsync(slug, projectId, stateId, userId, ct);
         var changed = new Dictionary<string, object?>();
-        if (name is not null) { st.Name = name; changed["name"] = name; }
-        if (color is not null) { st.Color = color; changed["color"] = color; }
+        if (name is not null)
+        {
+            st.Name = name;
+            changed["name"] = name;
+        }
+        if (color is not null)
+        {
+            st.Color = color;
+            changed["color"] = color;
+        }
         if (group is not null)
         {
-            if (!ValidGroups.Contains(group)) throw new ProjectException(ProjectError.InvalidStateGroup);
-            st.Group = group; changed["group"] = group;
+            if (!ValidGroups.Contains(group))
+            {
+                throw new ProjectException(ProjectError.InvalidStateGroup);
+            }
+            st.Group = group;
+            changed["group"] = group;
         }
-        if (sequence is { } seq) { st.Sequence = seq; changed["sequence"] = seq; }
-        if (isDefault == false) { st.Default = false; changed["default"] = false; }
+        if (sequence is { } seq)
+        {
+            st.Sequence = seq;
+            changed["sequence"] = seq;
+        }
+        if (isDefault == false)
+        {
+            st.Default = false;
+            changed["default"] = false;
+        }
         await ss.UpdateFieldsAsync(stateId, changed, ct);
         if (isDefault == true)
         {
@@ -99,12 +136,14 @@ public sealed class StateService(IStateStore ss, ProjectService projects)
         return st;
     }
 
+    /// <summary>Sắp xếp lại thứ tự trạng thái.</summary>
     public async Task ReorderAsync(string slug, Guid projectId, Guid userId, IReadOnlyList<StateSequence> items, CancellationToken ct)
     {
         await Access(slug, projectId, userId, ct);
         await ss.ReorderSequencesAsync(projectId, items, ct);
     }
 
+    /// <summary>Xoá một trạng thái.</summary>
     public async Task DeleteAsync(string slug, Guid projectId, Guid stateId, Guid userId, CancellationToken ct)
     {
         await GetByIdAsync(slug, projectId, stateId, userId, ct);

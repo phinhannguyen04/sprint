@@ -6,8 +6,10 @@ namespace Devlane.Infrastructure.Messaging;
 public sealed class RabbitMqHub : IAsyncDisposable
 {
     public IConnection? Connection { get; }
+    /// <summary>Khởi tạo hub với kết nối RabbitMQ.</summary>
     private RabbitMqHub(IConnection? c) => Connection = c;
 
+    /// <summary>Kết nối RabbitMQ, trả về hub rỗng nếu thất bại.</summary>
     public static RabbitMqHub Connect(string url, ILogger log)
     {
         try
@@ -29,5 +31,16 @@ public sealed class RabbitMqHub : IAsyncDisposable
         }
     }
 
-    public async ValueTask DisposeAsync() { if (Connection is not null) { try { await Connection.CloseAsync(); } catch { } } }
+    /// <summary>Đóng kết nối RabbitMQ.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        if (Connection is not null)
+        {
+            try
+            {
+                await Connection.CloseAsync();
+            }
+            catch { }
+        }
+    }
 }

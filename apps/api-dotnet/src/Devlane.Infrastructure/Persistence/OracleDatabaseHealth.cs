@@ -5,6 +5,7 @@ namespace Devlane.Infrastructure.Persistence;
 
 public sealed class OracleDatabaseHealth(IDbConnectionFactory db) : IDatabaseHealth
 {
+    /// <inheritdoc />
     public async Task PingAsync(CancellationToken ct)
     {
         using var conn = await db.OpenAsync(ct);

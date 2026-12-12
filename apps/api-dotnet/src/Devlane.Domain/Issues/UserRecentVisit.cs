@@ -16,6 +16,7 @@ public sealed class UserRecentVisit
     public Guid? CreatedById { get; set; }
     public Guid? UpdatedById { get; set; }
 
+    /// <summary>Chuyển lượt truy cập thành object JSON kèm tên và mã hiển thị.</summary>
     public Dictionary<string, object?> ToJson(string? displayTitle = null, string? displayIdentifier = null)
     {
         var d = new Dictionary<string, object?> { ["id"] = Id, ["workspace_id"] = WorkspaceId };

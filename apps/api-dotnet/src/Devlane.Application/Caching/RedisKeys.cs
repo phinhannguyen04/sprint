@@ -20,8 +20,10 @@ public static class RedisKeys
     public static readonly TimeSpan MagicCodeVerifyFailWindow = TimeSpan.FromMinutes(15);
     public const int MagicCodeVerifyFailMax = 10;
 
+    /// <summary>Tạo khoá Redis lưu mã đăng nhập của một email.</summary>
     public static string LoginCodeKey(string email) => PrefixMagicCodeLogin + email.Trim().ToLowerInvariant();
 
+    /// <summary>Tạo khoá Redis đếm số lần xác minh sai, dùng hàm băm của email.</summary>
     public static string MagicCodeVerifyFailKey(string email)
     {
         var sum = SHA256.HashData(Encoding.UTF8.GetBytes(email.Trim().ToLowerInvariant()));

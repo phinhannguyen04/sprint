@@ -11,6 +11,7 @@ public sealed class WebhookStore(IDbConnectionFactory db) : IWebhookStore
     private const string Cols = @"id, url, secret_key, is_active, project, issue, module, cycle, issue_comment, is_internal, version,
         workspace_id, created_at, updated_at, created_by_id, updated_by_id";
 
+    /// <inheritdoc />
     public async Task CreateAsync(Webhook w, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -34,9 +35,11 @@ public sealed class WebhookStore(IDbConnectionFactory db) : IWebhookStore
                 cb = w.CreatedById?.ToString(),
             });
         var fresh = await c.QuerySingleAsync<Webhook>($"SELECT {Cols} FROM webhooks WHERE id = :id", new { id = w.Id.ToString() });
-        w.CreatedAt = fresh.CreatedAt; w.UpdatedAt = fresh.UpdatedAt;
+        w.CreatedAt = fresh.CreatedAt;
+        w.UpdatedAt = fresh.UpdatedAt;
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Webhook>> ListByWorkspaceAsync(Guid workspaceId, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -45,6 +48,7 @@ public sealed class WebhookStore(IDbConnectionFactory db) : IWebhookStore
             new { w = workspaceId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<Webhook?> GetByIdAsync(Guid workspaceId, Guid id, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -53,6 +57,7 @@ public sealed class WebhookStore(IDbConnectionFactory db) : IWebhookStore
             new { id = id.ToString(), w = workspaceId.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task UpdateAsync(Webhook w, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -75,6 +80,7 @@ public sealed class WebhookStore(IDbConnectionFactory db) : IWebhookStore
             });
     }
 
+    /// <inheritdoc />
     public async Task DeleteAsync(Guid workspaceId, Guid id, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -82,6 +88,7 @@ public sealed class WebhookStore(IDbConnectionFactory db) : IWebhookStore
             new { now = DateTime.UtcNow, id = id.ToString(), w = workspaceId.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<WebhookLog>> ListLogsAsync(Guid webhookId, int limit, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -95,7 +102,10 @@ public sealed class WebhookStore(IDbConnectionFactory db) : IWebhookStore
     /// <summary><paramref name="eventName"/> is used as a column name, so only the known event columns are accepted.</summary>
     public async Task<IReadOnlyList<WebhookTarget>> ListActiveForEventAsync(Guid workspaceId, string eventName, CancellationToken ct)
     {
-        if (eventName is not ("project" or "issue" or "module" or "cycle" or "issue_comment")) return [];
+        if (eventName is not ("project" or "issue" or "module" or "cycle" or "issue_comment"))
+        {
+            return [];
+        }
         using var c = await db.OpenAsync(ct);
         return (await c.QueryAsync<WebhookTarget>(
             $"SELECT id, url, secret_key FROM webhooks WHERE workspace_id = :p_ws AND deleted_at IS NULL AND is_active = 1 AND {eventName} = 1",

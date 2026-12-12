@@ -7,6 +7,7 @@ namespace Devlane.Infrastructure.Email;
 
 public sealed class SmtpTester : ISmtpTester
 {
+    /// <inheritdoc />
     public async Task SendTestAsync(string host, int port, string security, string? username, string? password, string sender, string recipient, CancellationToken ct)
     {
         var msg = new MimeMessage();
@@ -17,7 +18,10 @@ public sealed class SmtpTester : ISmtpTester
         using var smtp = new SmtpClient { Timeout = 15000 };
         var opt = security switch { "SSL" => SecureSocketOptions.SslOnConnect, "TLS" => SecureSocketOptions.StartTls, _ => SecureSocketOptions.None };
         await smtp.ConnectAsync(host, port, opt, ct);
-        if (!string.IsNullOrWhiteSpace(username)) await smtp.AuthenticateAsync(username.Trim(), password ?? "", ct);
+        if (!string.IsNullOrWhiteSpace(username))
+        {
+            await smtp.AuthenticateAsync(username.Trim(), password ?? "", ct);
+        }
         await smtp.SendAsync(new MailKit.SendRequest(msg), ct);
         await smtp.DisconnectAsync(true, ct);
     }

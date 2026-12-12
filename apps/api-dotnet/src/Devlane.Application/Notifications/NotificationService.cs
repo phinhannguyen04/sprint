@@ -10,19 +10,32 @@ namespace Devlane.Application.Notifications;
 /// </summary>
 public sealed class NotificationService(INotificationStore ns, INotifPrefStore prefs, WorkspaceService wss, IRealtimeHub hub)
 {
+    /// <summary>Lấy id workspace từ slug, null nếu slug rỗng; ném lỗi nếu không có quyền.</summary>
     private async Task<Guid?> WorkspaceIdAsync(string slug, Guid userId, CancellationToken ct)
     {
-        if (slug == "") return null;
-        try { return (await wss.GetWithRoleAsync(slug, userId, ct)).Workspace.Id; }
-        catch (WorkspaceException) { throw new NotifException(NotifError.Forbidden); }
+        if (slug == "")
+        {
+            return null;
+        }
+        try
+        {
+            return (await wss.GetWithRoleAsync(slug, userId, ct)).Workspace.Id;
+        }
+        catch (WorkspaceException)
+        {
+            throw new NotifException(NotifError.Forbidden);
+        }
     }
 
+    /// <summary>Liệt kê thông báo của người dùng theo bộ lọc.</summary>
     public async Task<IReadOnlyList<Notification>> ListAsync(string slug, Guid userId, NotifListOpts o, CancellationToken ct) =>
         await ns.ListByReceiverAsync(userId, await WorkspaceIdAsync(slug, userId, ct), o, ct);
 
+    /// <summary>Đếm thông báo chưa đọc của người dùng.</summary>
     public async Task<(long Total, long Mentions)> UnreadCountAsync(string slug, Guid userId, CancellationToken ct) =>
         await ns.CountUnreadAsync(userId, await WorkspaceIdAsync(slug, userId, ct), ct);
 
+    /// <summary>Đánh dấu đã đọc tất cả thông báo.</summary>
     public async Task MarkAllReadAsync(string slug, Guid userId, CancellationToken ct) =>
         await ns.MarkAllReadAsync(userId, await WorkspaceIdAsync(slug, userId, ct), ct);
 
@@ -30,18 +43,50 @@ public sealed class NotificationService(INotificationStore ns, INotifPrefStore p
     private async Task OwnedAsync(Guid id, Guid userId, CancellationToken ct)
     {
         var n = await ns.GetByIdAsync(id, ct) ?? throw new InvalidOperationException("notification not found");
-        if (n.ReceiverId != userId) throw new NotifException(NotifError.Forbidden);
+        if (n.ReceiverId != userId)
+        {
+            throw new NotifException(NotifError.Forbidden);
+        }
     }
 
-    public async Task MarkReadAsync(Guid id, Guid u, CancellationToken ct) { await OwnedAsync(id, u, ct); await ns.MarkReadAsync(id, u, ct); }
-    public async Task MarkUnreadAsync(Guid id, Guid u, CancellationToken ct) { await OwnedAsync(id, u, ct); await ns.MarkUnreadAsync(id, u, ct); }
-    public async Task ArchiveAsync(Guid id, Guid u, CancellationToken ct) { await OwnedAsync(id, u, ct); await ns.ArchiveAsync(id, u, ct); }
-    public async Task UnarchiveAsync(Guid id, Guid u, CancellationToken ct) { await OwnedAsync(id, u, ct); await ns.UnarchiveAsync(id, u, ct); }
-    public async Task UnsnoozeAsync(Guid id, Guid u, CancellationToken ct) { await OwnedAsync(id, u, ct); await ns.UnsnoozeAsync(id, u, ct); }
+    /// <summary>Đánh dấu một thông báo đã đọc sau khi kiểm tra quyền sở hữu.</summary>
+    public async Task MarkReadAsync(Guid id, Guid u, CancellationToken ct)
+    {
+        await OwnedAsync(id, u, ct);
+        await ns.MarkReadAsync(id, u, ct);
+    }
+    /// <summary>Đánh dấu một thông báo chưa đọc.</summary>
+    public async Task MarkUnreadAsync(Guid id, Guid u, CancellationToken ct)
+    {
+        await OwnedAsync(id, u, ct);
+        await ns.MarkUnreadAsync(id, u, ct);
+    }
+    /// <summary>Lưu trữ một thông báo.</summary>
+    public async Task ArchiveAsync(Guid id, Guid u, CancellationToken ct)
+    {
+        await OwnedAsync(id, u, ct);
+        await ns.ArchiveAsync(id, u, ct);
+    }
+    /// <summary>Bỏ lưu trữ một thông báo.</summary>
+    public async Task UnarchiveAsync(Guid id, Guid u, CancellationToken ct)
+    {
+        await OwnedAsync(id, u, ct);
+        await ns.UnarchiveAsync(id, u, ct);
+    }
+    /// <summary>Bỏ tạm ẩn một thông báo.</summary>
+    public async Task UnsnoozeAsync(Guid id, Guid u, CancellationToken ct)
+    {
+        await OwnedAsync(id, u, ct);
+        await ns.UnsnoozeAsync(id, u, ct);
+    }
 
+    /// <summary>Tạm ẩn thông báo đến một thời điểm trong tương lai.</summary>
     public async Task SnoozeAsync(Guid id, Guid u, DateTime until, CancellationToken ct)
     {
-        if (until <= DateTime.UtcNow) throw new NotifException(NotifError.InvalidSnooze);
+        if (until <= DateTime.UtcNow)
+        {
+            throw new NotifException(NotifError.InvalidSnooze);
+        }
         await OwnedAsync(id, u, ct);
         await ns.SnoozeAsync(id, u, until, ct);
     }
@@ -57,7 +102,10 @@ public sealed class NotificationService(INotificationStore ns, INotifPrefStore p
         foreach (var r in receivers.Distinct().Where(r => r != Guid.Empty && r != template.TriggeredById))
         {
             var pref = await prefs.ResolveAsync(r, template.WorkspaceId, template.ProjectId, ct) ?? new NotifPref();
-            if (!pref.Allows(template.Sender ?? "", false)) continue;
+            if (!pref.Allows(template.Sender ?? "", false))
+            {
+                continue;
+            }
             rows.Add(new Notification
             {
                 Id = Guid.NewGuid(),
@@ -72,10 +120,17 @@ public sealed class NotificationService(INotificationStore ns, INotifPrefStore p
                 EntityName = template.EntityName,
             });
         }
-        if (rows.Count == 0) return;
+        if (rows.Count == 0)
+        {
+            return;
+        }
         await ns.CreateManyAsync(rows, ct);
-        foreach (var r in rows) hub.Publish(r.ReceiverId, new RealtimeEvent("notification", r.WorkspaceId));
+        foreach (var r in rows)
+        {
+            hub.Publish(r.ReceiverId, new RealtimeEvent("notification", r.WorkspaceId));
+        }
     }
 
+    /// <summary>Xoá các thông báo gắn với một đối tượng.</summary>
     public Task DeleteByEntityAsync(Guid entityId, CancellationToken ct = default) => ns.DeleteByEntityAsync(entityId, ct);
 }

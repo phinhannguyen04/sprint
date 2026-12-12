@@ -22,22 +22,28 @@ public sealed class WorkspacesController(
     IInstanceSettings instanceSettings
 ) : CoreControllerBase
 {
+    /// <summary>API: liệt kê workspace của người dùng.</summary>
     [HttpGet("api/users/me/workspaces/")]
     public Task<IResult> ListWorkspaces() =>
         Ws(async () =>
         Results.Ok((await workspaceService.ListForUserAsync(HttpContext.GetUser()!.Id, HttpContext.RequestAborted)).Select(w => w.ToJson())), "Failed to list workspaces");
 
+    /// <summary>API: kiểm tra slug còn trống hay không.</summary>
     [HttpGet("api/workspace-slug-check/")]
     public Task<IResult> GetWorkspaceSlugCheck([FromQuery] string? slug) =>
         Ws(async () =>
         Results.Ok(new { status = await workspaceService.SlugAvailableAsync(slug ?? "", HttpContext.RequestAborted) }), "Check failed");
 
+    /// <summary>API: tạo workspace, tôn trọng cài đặt chỉ quản trị được tạo.</summary>
     [HttpPost("api/workspaces/")]
     public Task<IResult> CreateWorkspace(
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] CreateWorkspaceRequest? b
     )
     {
-        if (b is null || string.IsNullOrWhiteSpace(b.Name)) return Task.FromResult(Err(400, "Invalid request"));
+        if (b is null || string.IsNullOrWhiteSpace(b.Name))
+        {
+            return Task.FromResult(Err(400, "Invalid request"));
+        }
         return Ws(async () =>
         {
             // general.only_admin_can_create_workspace: when set and admin_email is non-empty, only that email may create.
@@ -46,17 +52,22 @@ public sealed class WorkspacesController(
             {
                 var adminEmail = (general["admin_email"]?.GetValue<string>() ?? "").Trim().ToLowerInvariant();
                 var userEmail = (HttpContext.GetUser()!.Email ?? "").Trim().ToLowerInvariant();
-                if (adminEmail != "" && userEmail != adminEmail) return Err(403, "Only the instance admin can create workspaces");
+                if (adminEmail != "" && userEmail != adminEmail)
+                {
+                    return Err(403, "Only the instance admin can create workspaces");
+                }
             }
             return Results.Json((await workspaceService.CreateAsync(b.Name, b.Slug, b.OrganizationSize, HttpContext.GetUser()!.Id, HttpContext.RequestAborted)).ToJson(), statusCode: 201);
         }, "Failed to create workspace");
     }
 
+    /// <summary>API: lấy một workspace.</summary>
     [HttpGet("api/workspaces/{slug}/")]
     public Task<IResult> GetWorkspace([FromRoute] string slug) =>
         Ws(async () =>
         Results.Ok((await workspaceService.GetBySlugAsync(slug, HttpContext.GetUser()!.Id, HttpContext.RequestAborted)).ToJson()), "Failed to get workspace");
 
+    /// <summary>API: cập nhật workspace.</summary>
     [HttpPatch("api/workspaces/{slug}/")]
     public Task<IResult> UpdateWorkspace(
         [FromRoute] string slug,
@@ -67,6 +78,7 @@ public sealed class WorkspacesController(
             string.IsNullOrEmpty(b?.Name) ? null : b.Name, string.IsNullOrEmpty(b?.Slug) ? null : b.Slug, b?.Logo, HttpContext.RequestAborted)).ToJson()),
         "Failed to update workspace");
 
+    /// <summary>API: xoá workspace.</summary>
     [HttpDelete("api/workspaces/{slug}/")]
     public Task<IResult> DeleteWorkspace([FromRoute] string slug) =>
         Ws(async () =>
@@ -75,6 +87,7 @@ public sealed class WorkspacesController(
             return Results.NoContent();
         }, "Failed to delete workspace");
 
+    /// <summary>API: liệt kê thành viên workspace.</summary>
     [HttpGet("api/workspaces/{slug}/members/")]
     public Task<IResult> ListMembers([FromRoute] string slug) =>
         Ws(async () =>

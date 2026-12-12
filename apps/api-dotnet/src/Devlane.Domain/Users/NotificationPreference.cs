@@ -13,6 +13,7 @@ public sealed class NotificationPreference
     public bool EmailMention { get; set; } = true;
     public bool EmailIssueCompleted { get; set; } = true;
 
+    /// <summary>Chuyển tuỳ chọn thông báo thành dictionary các cờ bật/tắt.</summary>
     public object ToJson() => new Dictionary<string, bool>
     {
         ["property_change"] = PropertyChange,

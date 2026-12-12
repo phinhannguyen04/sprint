@@ -19,30 +19,48 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
     private const string AliasedCols = @"i.id, i.name, i.description_html, i.priority, i.start_date, i.target_date, i.sequence_id, i.project_id, i.workspace_id,
         i.state_id, i.parent_id, i.created_at, i.updated_at, i.created_by_id, i.updated_by_id, i.sort_order, i.archived_at, i.is_draft, i.is_epic, i.type, i.estimate_point_id";
 
+    /// <summary>Chuyển Guid thành chuỗi để bind tham số.</summary>
     private static string S(Guid g) => g.ToString();
+    /// <summary>Kiểm tra lỗi Oracle có phải do bảng không tồn tại (ORA-00942).</summary>
     private static bool NoTable(OracleException e) => e.Number == 942;
 
+    /// <summary>Chia danh sách id thành các lô cho mệnh đề IN.</summary>
     private static IEnumerable<List<string>> Chunks(IEnumerable<Guid> ids, int size = 500)
     {
         var l = new List<string>(size);
         foreach (var id in ids)
         {
             l.Add(id.ToString());
-            if (l.Count == size) { yield return l; l = new List<string>(size); }
+            if (l.Count == size)
+            {
+                yield return l;
+                l = new List<string>(size);
+            }
         }
-        if (l.Count > 0) yield return l;
+        if (l.Count > 0)
+        {
+            yield return l;
+        }
     }
 
+    /// <summary>Tạo mệnh đề phân trang OFFSET/FETCH.</summary>
     private static string Page(int limit, int offset)
     {
         var s = "";
-        if (offset > 0) s += $" OFFSET {offset} ROWS";
-        if (limit > 0) s += offset > 0 ? $" FETCH NEXT {limit} ROWS ONLY" : $" FETCH FIRST {limit} ROWS ONLY";
+        if (offset > 0)
+        {
+            s += $" OFFSET {offset} ROWS";
+        }
+        if (limit > 0)
+        {
+            s += offset > 0 ? $" FETCH NEXT {limit} ROWS ONLY" : $" FETCH FIRST {limit} ROWS ONLY";
+        }
         return s;
     }
 
     // ---- reads ----
 
+    /// <inheritdoc />
     public async Task<Issue?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -57,15 +75,19 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
             $"SELECT {Cols} FROM issues WHERE project_id = :pid AND sequence_id = :seq AND deleted_at IS NULL", new { pid = S(projectId), seq = sequenceId });
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Issue>> ListByIdsAsync(IEnumerable<Guid> ids, CancellationToken ct = default)
     {
         var res = new List<Issue>();
         using var c = await db.OpenAsync(ct);
         foreach (var chunk in Chunks(ids))
+        {
             res.AddRange(await c.QueryAsync<Issue>($"SELECT {Cols} FROM issues WHERE id IN :ids AND deleted_at IS NULL", new { ids = chunk }));
+        }
         return res;
     }
 
+    /// <inheritdoc />
     public async Task<List<Issue>> ListByProjectAsync(Guid projectId, int limit, int offset, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -74,6 +96,7 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
                ORDER BY sort_order ASC, created_at DESC{Page(limit, offset)}", new { pid = S(projectId) })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<List<Issue>> ListArchivedByProjectAsync(Guid projectId, int limit, int offset, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -82,6 +105,7 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
                ORDER BY archived_at DESC{Page(limit, offset)}", new { pid = S(projectId) })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<List<Issue>> ListArchivedByWorkspaceAsync(Guid workspaceId, int limit, int offset, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -90,6 +114,7 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
                ORDER BY archived_at DESC{Page(limit, offset)}", new { ws = S(workspaceId) })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<List<Issue>> ListDraftsByWorkspaceAsync(Guid workspaceId, int limit, int offset, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -98,6 +123,7 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
                ORDER BY updated_at DESC{Page(limit, offset)}", new { ws = S(workspaceId) })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<List<Issue>> ListEpicsByProjectAsync(Guid projectId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -106,6 +132,7 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
             new { pid = S(projectId) })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<List<Issue>> ListIssuesByEpicAsync(Guid epicId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -130,20 +157,31 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
         {
             var id = Guid.Parse(r.Epic);
             if (!res.TryGetValue(id, out var m))
+            {
                 res[id] = m = new Dictionary<string, int> { ["backlog"] = 0, ["unstarted"] = 0, ["started"] = 0, ["completed"] = 0, ["cancelled"] = 0 };
-            if (m.ContainsKey(r.Grp)) m[r.Grp] += r.Cnt; else m["backlog"] += r.Cnt;
+            }
+            if (m.ContainsKey(r.Grp))
+            {
+                m[r.Grp] += r.Cnt;
+            }
+            else
+            {
+                m["backlog"] += r.Cnt;
+            }
         }
         return res;
     }
 
     // ---- id lists ----
 
+    /// <inheritdoc />
     public async Task<List<Guid>> ListAssigneesForIssueAsync(Guid issueId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
         return (await c.QueryAsync<Guid>("SELECT assignee_id FROM issue_assignees WHERE issue_id = :id", new { id = S(issueId) })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<List<Guid>> ListLabelsForIssueAsync(Guid issueId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -153,24 +191,42 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
     /// <summary>Fills AssigneeIds/LabelIds/CycleIds/ModuleIds for the given issues (cycle/module tables are optional).</summary>
     public async Task HydrateAsync(IReadOnlyCollection<Issue> issues, CancellationToken ct = default)
     {
-        if (issues.Count == 0) return;
+        if (issues.Count == 0)
+        {
+            return;
+        }
         var byId = issues.GroupBy(i => i.Id).ToDictionary(g => g.Key, g => g.ToList());
         using var c = await db.OpenAsync(ct);
         foreach (var chunk in Chunks(byId.Keys))
         {
             await Fill(c, "SELECT issue_id, assignee_id AS v FROM issue_assignees WHERE issue_id IN :ids", chunk, byId, (i, v) => (i.AssigneeIds ??= []).Add(v));
             await Fill(c, "SELECT issue_id, label_id AS v FROM issue_labels WHERE issue_id IN :ids", chunk, byId, (i, v) => (i.LabelIds ??= []).Add(v));
-            try { await Fill(c, "SELECT issue_id, cycle_id AS v FROM cycle_issues WHERE issue_id IN :ids AND deleted_at IS NULL", chunk, byId, (i, v) => (i.CycleIds ??= []).Add(v)); }
+            try
+            {
+                await Fill(c, "SELECT issue_id, cycle_id AS v FROM cycle_issues WHERE issue_id IN :ids AND deleted_at IS NULL", chunk, byId, (i, v) => (i.CycleIds ??= []).Add(v));
+            }
             catch (OracleException e) when (NoTable(e)) { }
-            try { await Fill(c, "SELECT issue_id, module_id AS v FROM module_issues WHERE issue_id IN :ids", chunk, byId, (i, v) => (i.ModuleIds ??= []).Add(v)); }
+            try
+            {
+                await Fill(c, "SELECT issue_id, module_id AS v FROM module_issues WHERE issue_id IN :ids", chunk, byId, (i, v) => (i.ModuleIds ??= []).Add(v));
+            }
             catch (OracleException e) when (NoTable(e)) { }
         }
     }
 
+    /// <summary>Nạp dữ liệu liên quan theo id issue và gắn vào từng issue.</summary>
     private static async Task Fill(IDbConnection c, string sql, List<string> ids, Dictionary<Guid, List<Issue>> byId, Action<Issue, Guid> add)
     {
         foreach (var r in await c.QueryAsync<(string IssueId, string V)>(sql, new { ids }))
-            if (byId.TryGetValue(Guid.Parse(r.IssueId), out var list)) foreach (var i in list) add(i, Guid.Parse(r.V));
+        {
+            if (byId.TryGetValue(Guid.Parse(r.IssueId), out var list))
+            {
+                foreach (var i in list)
+                {
+                    add(i, Guid.Parse(r.V));
+                }
+            }
+        }
     }
 
     // ---- writes ----
@@ -219,6 +275,7 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
         "sort_order", "updated_by_id", "archived_at", "is_epic",
     ];
 
+    /// <summary>Chuyển giá trị sang kiểu Oracle bind được.</summary>
     private static object? Norm(string col, object? v) => v switch
     {
         bool b => b ? 1 : 0,
@@ -230,13 +287,17 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
     /// <summary>Writes only the given columns (plus updated_at). Returns rows affected among live (not deleted) issues.</summary>
     public async Task<int> UpdateFieldsAsync(Guid issueId, Dictionary<string, object?> fields, CancellationToken ct = default)
     {
-        if (fields.Count == 0) return 1;
+        if (fields.Count == 0)
+        {
+            return 1;
+        }
         using var c = await db.OpenAsync(ct);
         var (sql, p) = BuildUpdate(fields, "id = :p_id", out _);
         p.Add("p_id", S(issueId));
         return await c.ExecuteAsync(sql, p);
     }
 
+    /// <summary>Dựng mệnh đề SET và tham số cho các cột được phép cập nhật.</summary>
     private static (string Sql, DynamicParameters P) BuildUpdate(Dictionary<string, object?> fields, string where, out List<string> sets)
     {
         var p = new DynamicParameters();
@@ -244,7 +305,10 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
         var n = 0;
         foreach (var (k, v) in fields)
         {
-            if (!UpdatableCols.Contains(k)) throw new ArgumentException("unsupported column " + k);
+            if (!UpdatableCols.Contains(k))
+            {
+                throw new ArgumentException("unsupported column " + k);
+            }
             var pn = "p_" + n++;
             sets.Add($"{k} = :{pn}");
             p.Add(pn, Norm(k, v));
@@ -256,7 +320,10 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
     /// <summary>Updates the given columns for many issues scoped to a project. Returns rows affected.</summary>
     public async Task<int> BulkUpdateFieldsAsync(Guid projectId, IReadOnlyList<Guid> ids, Dictionary<string, object?> updates, CancellationToken ct = default)
     {
-        if (ids.Count == 0 || updates.Count == 0) return 0;
+        if (ids.Count == 0 || updates.Count == 0)
+        {
+            return 0;
+        }
         using var c = await db.OpenAsync(ct);
         var total = 0;
         foreach (var chunk in Chunks(ids.Distinct()))
@@ -269,9 +336,11 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
         return total;
     }
 
+    /// <inheritdoc />
     public Task<int> SetArchivedAsync(Guid id, bool archived, CancellationToken ct = default) =>
         UpdateFieldsAsync(id, new() { ["archived_at"] = archived ? DateTime.UtcNow : null }, ct);
 
+    /// <inheritdoc />
     public Task<int> BulkSetArchivedAsync(Guid projectId, IReadOnlyList<Guid> ids, bool archived, CancellationToken ct = default) =>
         BulkUpdateFieldsAsync(projectId, ids, new() { ["archived_at"] = archived ? DateTime.UtcNow : null }, ct);
 
@@ -293,7 +362,10 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
         var closeState = await c.QueryFirstOrDefaultAsync<string>(
             @"SELECT id FROM states WHERE project_id = :pid AND deleted_at IS NULL AND ""group"" = 'cancelled' ORDER BY sequence ASC, created_at ASC FETCH FIRST 1 ROW ONLY",
             new { pid = S(projectId) });
-        if (closeState is null) return 0;
+        if (closeState is null)
+        {
+            return 0;
+        }
         return await c.ExecuteAsync(
             @"UPDATE issues SET state_id = :st, updated_at = :now WHERE project_id = :pid AND deleted_at IS NULL AND archived_at IS NULL AND is_draft = 0
               AND updated_at < :cutoff
@@ -301,6 +373,7 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
             new { st = closeState, now = DateTime.UtcNow, pid = S(projectId), pid2 = S(projectId), cutoff });
     }
 
+    /// <inheritdoc />
     public async Task SoftDeleteAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -312,9 +385,11 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
     {
         using var c = await db.OpenAsync(ct);
         if (toEpic)
+        {
             return await c.ExecuteAsync(
                 "UPDATE issues SET is_epic = 1, parent_id = NULL, updated_by_id = :usr, updated_at = :now WHERE id = :id AND deleted_at IS NULL",
                 new { usr = S(userId), now = DateTime.UtcNow, id = S(id) });
+        }
         return await c.ExecuteAsync(
             @"UPDATE issues SET is_epic = 0, updated_by_id = :usr, updated_at = :now WHERE id = :id AND deleted_at IS NULL
               AND NOT EXISTS (SELECT 1 FROM issues c WHERE c.parent_id = issues.id AND c.is_epic = 0 AND c.deleted_at IS NULL)",
@@ -324,12 +399,17 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
     /// <summary>Renumbers sort_order to match the order of ids (1024, 2048, ...).</summary>
     public async Task ReorderAsync(Guid projectId, IReadOnlyList<Guid> ids, CancellationToken ct = default)
     {
-        if (ids.Count == 0) return;
+        if (ids.Count == 0)
+        {
+            return;
+        }
         using var c = await db.OpenAsync(ct);
         using var tx = c.BeginTransaction();
         for (var i = 0; i < ids.Count; i++)
+        {
             await c.ExecuteAsync("UPDATE issues SET sort_order = :so, updated_at = :now WHERE id = :id AND project_id = :pid AND deleted_at IS NULL",
                 new { so = (double)((i + 1) * 1024), now = DateTime.UtcNow, id = S(ids[i]), pid = S(projectId) }, tx);
+        }
         tx.Commit();
     }
 
@@ -360,14 +440,19 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
         return seq;
     }
 
+    /// <summary>Thực thi lệnh, bỏ qua nếu bảng không tồn tại.</summary>
     private static async Task TolerantAsync(IDbConnection c, string sql, object p, IDbTransaction tx)
     {
-        try { await c.ExecuteAsync(sql, p, tx); }
+        try
+        {
+            await c.ExecuteAsync(sql, p, tx);
+        }
         catch (OracleException e) when (NoTable(e)) { }
     }
 
     // ---- description versions ----
 
+    /// <inheritdoc />
     public async Task CreateDescriptionVersionAsync(Guid issueId, string? html, Guid userId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -377,6 +462,7 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
             new { id = Guid.NewGuid().ToString(), iid = S(issueId), html = new ClobParam(html), now = DateTime.UtcNow, usr = S(userId) });
     }
 
+    /// <inheritdoc />
     public async Task<List<DescriptionVersion>> ListDescriptionVersionsAsync(Guid issueId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -385,6 +471,7 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
             new { id = S(issueId) })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<DescriptionVersion?> GetDescriptionVersionAsync(Guid versionId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -394,6 +481,7 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
 
     // ---- assignees / labels ----
 
+    /// <inheritdoc />
     public async Task AddAssigneeAsync(Guid issueId, Guid assigneeId, Guid projectId, Guid workspaceId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -403,6 +491,7 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
             new { id = Guid.NewGuid().ToString(), iid = S(issueId), aid = S(assigneeId), pid = S(projectId), ws = S(workspaceId), now = DateTime.UtcNow });
     }
 
+    /// <inheritdoc />
     public async Task RemoveAssigneeAsync(Guid issueId, Guid assigneeId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -416,28 +505,34 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
         using var tx = c.BeginTransaction();
         await c.ExecuteAsync("DELETE FROM issue_assignees WHERE issue_id = :iid", new { iid = S(issueId) }, tx);
         foreach (var a in assigneeIds.Distinct())
+        {
             await c.ExecuteAsync(
                 @"INSERT INTO issue_assignees (id, issue_id, assignee_id, project_id, workspace_id, created_at, updated_at)
                   VALUES (:id, :iid, :aid, :pid, :ws, :now, :now)",
                 new { id = Guid.NewGuid().ToString(), iid = S(issueId), aid = S(a), pid = S(projectId), ws = S(workspaceId), now = DateTime.UtcNow }, tx);
+        }
         tx.Commit();
     }
 
+    /// <inheritdoc />
     public async Task ReplaceLabelsAsync(Guid issueId, IEnumerable<Guid> labelIds, Guid projectId, Guid workspaceId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
         using var tx = c.BeginTransaction();
         await c.ExecuteAsync("DELETE FROM issue_labels WHERE issue_id = :iid", new { iid = S(issueId) }, tx);
         foreach (var l in labelIds)
+        {
             await c.ExecuteAsync(
                 @"INSERT INTO issue_labels (id, issue_id, label_id, project_id, workspace_id, created_at, updated_at)
                   VALUES (:id, :iid, :lid, :pid, :ws, :now, :now)",
                 new { id = Guid.NewGuid().ToString(), iid = S(issueId), lid = S(l), pid = S(projectId), ws = S(workspaceId), now = DateTime.UtcNow }, tx);
+        }
         tx.Commit();
     }
 
     // ---- relations ----
 
+    /// <inheritdoc />
     public async Task<List<IssueRelationRow>> ListRelationsForIssueAsync(Guid issueId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -445,6 +540,7 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
             "SELECT id, issue_id, related_issue_id, relation_type FROM issue_relations WHERE issue_id = :id ORDER BY created_at ASC", new { id = S(issueId) })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<bool> RelationExistsAsync(Guid issueId, Guid relatedId, string type, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -467,6 +563,7 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
         tx.Commit();
     }
 
+    /// <inheritdoc />
     public async Task DeleteRelationAsync(Guid issueId, Guid relatedId, string type, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -478,12 +575,14 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
 
     private const string LinkCols = "id, title, url, issue_id, project_id, workspace_id, created_at, updated_at, created_by_id, updated_by_id";
 
+    /// <inheritdoc />
     public async Task<List<IssueLink>> ListLinksAsync(Guid issueId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
         return (await c.QueryAsync<IssueLink>($"SELECT {LinkCols} FROM issue_links WHERE issue_id = :id ORDER BY created_at ASC", new { id = S(issueId) })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task CreateLinkAsync(IssueLink l, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -494,12 +593,14 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
             new { id = S(l.Id), title = l.Title, url = new ClobParam(l.Url), iid = S(l.IssueId), pid = S(l.ProjectId), ws = S(l.WorkspaceId), now = l.CreatedAt, usr = l.CreatedById?.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task<IssueLink?> GetLinkAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
         return await c.QueryFirstOrDefaultAsync<IssueLink>($"SELECT {LinkCols} FROM issue_links WHERE id = :id", new { id = S(id) });
     }
 
+    /// <inheritdoc />
     public async Task UpdateLinkAsync(IssueLink l, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -508,6 +609,7 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
             new { title = l.Title, url = new ClobParam(l.Url), now = l.UpdatedAt, id = S(l.Id) });
     }
 
+    /// <inheritdoc />
     public async Task DeleteLinkAsync(Guid id, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -516,6 +618,7 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
 
     // ---- reactions ----
 
+    /// <inheritdoc />
     public async Task<List<Reaction>> ListReactionsAsync(Guid issueId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -537,9 +640,13 @@ public sealed class IssueStore(IDbConnectionFactory db) : IIssueStore
                 new { id = S(r.Id), iid = S(r.TargetId), re = r.ReactionName, actor = S(r.ActorId), pid = S(r.ProjectId), ws = S(r.WorkspaceId), now = r.CreatedAt });
             return true;
         }
-        catch (OracleException e) when (e.Number == 1) { return false; }
+        catch (OracleException e) when (e.Number == 1)
+        {
+            return false;
+        }
     }
 
+    /// <inheritdoc />
     public async Task RemoveReactionAsync(Guid issueId, Guid actorId, string reaction, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);

@@ -10,6 +10,7 @@ public sealed class EstimateStore(IDbConnectionFactory db) : IEstimateStore
     private const string ECols = "id, name, description, type, last_used, project_id, workspace_id, created_at, updated_at, created_by_id, updated_by_id";
     private const string PCols = "id, estimate_id, point_key, description, point_value, project_id, workspace_id, created_at, updated_at, created_by_id, updated_by_id";
 
+    /// <inheritdoc />
     public async Task CreateAsync(Estimate e, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -31,18 +32,21 @@ public sealed class EstimateStore(IDbConnectionFactory db) : IEstimateStore
             });
     }
 
+    /// <inheritdoc />
     public async Task<Estimate?> GetAsync(Guid id, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
         return await c.QueryFirstOrDefaultAsync<Estimate>($"SELECT {ECols} FROM estimates WHERE id = :id AND deleted_at IS NULL", new { id = id.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task<List<Estimate>> ListByProjectAsync(Guid projectId, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
         return (await c.QueryAsync<Estimate>($"SELECT {ECols} FROM estimates WHERE project_id = :pid AND deleted_at IS NULL ORDER BY created_at ASC", new { pid = projectId.ToString() })).ToList();
     }
 
+    /// <inheritdoc />
     public async Task UpdateAsync(Estimate e, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -51,6 +55,7 @@ public sealed class EstimateStore(IDbConnectionFactory db) : IEstimateStore
             new { name = e.Name, descr = new ClobParam(e.Description), typ = e.Type, lu = e.LastUsed ? 1 : 0, now = e.UpdatedAt, uby = EpicJson.S(e.UpdatedById), id = e.Id.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task DeleteAsync(Guid id, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -61,6 +66,7 @@ public sealed class EstimateStore(IDbConnectionFactory db) : IEstimateStore
         tx.Commit();
     }
 
+    /// <inheritdoc />
     public async Task<List<EstimatePoint>> ListPointsAsync(Guid estimateId, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -68,6 +74,7 @@ public sealed class EstimateStore(IDbConnectionFactory db) : IEstimateStore
             new { id = estimateId.ToString() })).ToList();
     }
 
+    /// <inheritdoc />
     public async Task ReplacePointsAsync(Estimate e, IEnumerable<EstimatePointInput> points, Guid userId, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -75,6 +82,7 @@ public sealed class EstimateStore(IDbConnectionFactory db) : IEstimateStore
         var now = DateTime.UtcNow;
         await c.ExecuteAsync("UPDATE estimate_points SET deleted_at = :now WHERE estimate_id = :id AND deleted_at IS NULL", new { now, id = e.Id.ToString() }, tx);
         foreach (var p in points)
+        {
             await c.ExecuteAsync(@"INSERT INTO estimate_points (id, estimate_id, point_key, description, point_value, project_id, workspace_id, created_at, updated_at, created_by_id, updated_by_id)
                 VALUES (:id, :eid, :k, :descr, :v, :pid, :ws, :now, :now, :u, :u)",
                 new
@@ -89,9 +97,11 @@ public sealed class EstimateStore(IDbConnectionFactory db) : IEstimateStore
                     now,
                     u = userId.ToString(),
                 }, tx);
+        }
         tx.Commit();
     }
 
+    /// <inheritdoc />
     public async Task ClearLastUsedExceptAsync(Guid projectId, Guid keepId, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);

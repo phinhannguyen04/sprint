@@ -11,6 +11,7 @@ namespace Devlane.Infrastructure.Persistence.Instance;
 /// </summary>
 public sealed class AccountStore(IDbConnectionFactory db) : IAccountStore
 {
+    /// <inheritdoc />
     public async Task<bool> UsernameExistsAsync(string username, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -31,7 +32,10 @@ public sealed class AccountStore(IDbConnectionFactory db) : IAccountStore
                   VALUES (:id, :pw, :username, :email, :fn, :ln, :display, 1, :auto)",
                 new { id = id.ToString(), pw = passwordHash, username, email, fn = N(first), ln = N(last), display = N(display), auto = passwordAutoset ? 1 : 0 });
         }
-        catch (OracleException e) when (e.Number == 1) { throw new DuplicateUserException(); }
+        catch (OracleException e) when (e.Number == 1)
+        {
+            throw new DuplicateUserException();
+        }
         return id;
     }
 
@@ -63,9 +67,13 @@ public sealed class AccountStore(IDbConnectionFactory db) : IAccountStore
                     id = u.Id.ToString(),
                 });
         }
-        catch (OracleException e) when (e.Number == 1) { throw new DuplicateUserException(); }
+        catch (OracleException e) when (e.Number == 1)
+        {
+            throw new DuplicateUserException();
+        }
     }
 
+    /// <inheritdoc />
     public async Task DeleteSessionsByUserAsync(Guid userId, string? exceptKey, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -74,6 +82,7 @@ public sealed class AccountStore(IDbConnectionFactory db) : IAccountStore
             new { usr = userId.ToString(), keep = string.IsNullOrEmpty(exceptKey) ? null : exceptKey });
     }
 
+    /// <inheritdoc />
     public async Task AddWorkspaceMemberAsync(Guid workspaceId, Guid userId, int role, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -86,6 +95,7 @@ public sealed class AccountStore(IDbConnectionFactory db) : IAccountStore
     private const string PrefCols = @"property_change, state_change, comment_enabled, mention, issue_completed,
         email_property_change, email_state_change, email_comment, email_mention, email_issue_completed";
 
+    /// <inheritdoc />
     public async Task<NotificationPreference?> GetGlobalPrefAsync(Guid userId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -94,6 +104,7 @@ public sealed class AccountStore(IDbConnectionFactory db) : IAccountStore
                WHERE user_id = :usr AND workspace_id IS NULL AND project_id IS NULL", new { usr = userId.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task UpsertGlobalPrefAsync(Guid userId, NotificationPreference p, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -118,14 +129,17 @@ public sealed class AccountStore(IDbConnectionFactory db) : IAccountStore
                 email_mention = :ed, email_issue_completed = :ee, updated_at = :now
               WHERE user_id = :usr AND workspace_id IS NULL AND project_id IS NULL", args);
         if (n == 0)
+        {
             await c.ExecuteAsync(
                 @"INSERT INTO user_notification_preferences (id, user_id, property_change, state_change, comment_enabled, mention,
                     issue_completed, email_property_change, email_state_change, email_comment, email_mention, email_issue_completed)
                   VALUES (:id, :usr, :a, :b, :cm, :d, :e, :ea, :eb, :ec, :ed, :ee)",
                 new { id = Guid.NewGuid().ToString(), args.usr, args.a, args.b, args.cm, args.d, args.e, args.ea, args.eb, args.ec, args.ed, args.ee });
+        }
     }
 
     // ---- email change requests ----
+    /// <inheritdoc />
     public async Task<EmailChangeRequest?> GetEmailChangeAsync(Guid userId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -133,6 +147,7 @@ public sealed class AccountStore(IDbConnectionFactory db) : IAccountStore
             "SELECT new_email, code_hash, attempts, expires_at FROM email_change_requests WHERE user_id = :usr", new { usr = userId.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task UpsertEmailChangeAsync(Guid userId, string newEmail, string codeHash, DateTime expiresAt, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -140,11 +155,14 @@ public sealed class AccountStore(IDbConnectionFactory db) : IAccountStore
             @"UPDATE email_change_requests SET new_email = :e, code_hash = :h, attempts = 0, expires_at = :x, updated_at = :now
               WHERE user_id = :usr", new { e = newEmail, h = codeHash, x = expiresAt, now = DateTime.UtcNow, usr = userId.ToString() });
         if (n == 0)
+        {
             await c.ExecuteAsync(
                 "INSERT INTO email_change_requests (id, user_id, new_email, code_hash, attempts, expires_at) VALUES (:id, :usr, :e, :h, 0, :x)",
                 new { id = Guid.NewGuid().ToString(), usr = userId.ToString(), e = newEmail, h = codeHash, x = expiresAt });
+        }
     }
 
+    /// <inheritdoc />
     public async Task<int> IncrementEmailChangeAttemptsAsync(Guid userId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -153,6 +171,7 @@ public sealed class AccountStore(IDbConnectionFactory db) : IAccountStore
         return await c.ExecuteScalarAsync<int>("SELECT attempts FROM email_change_requests WHERE user_id = :usr", new { usr = userId.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task DeleteEmailChangeAsync(Guid userId, CancellationToken ct = default)
     {
         using var c = await db.OpenAsync(ct);
@@ -160,17 +179,21 @@ public sealed class AccountStore(IDbConnectionFactory db) : IAccountStore
     }
 
     // ---- activity feed (tables owned by the issues feature; tolerate them being absent / differently shaped) ----
+    /// <inheritdoc />
     public Task<IReadOnlyList<IDictionary<string, object?>>> ListRecentCommentRowsAsync(string userId, CancellationToken ct = default) =>
         TryQueryAsync("SELECT * FROM issue_comments WHERE created_by_id = :usr AND deleted_at IS NULL ORDER BY created_at DESC FETCH FIRST 50 ROWS ONLY",
             new { usr = userId }, ct);
 
+    /// <inheritdoc />
     public Task<IReadOnlyList<IDictionary<string, object?>>> ListRecentActivityRowsAsync(string userId, CancellationToken ct = default) =>
         TryQueryAsync("SELECT * FROM issue_activities WHERE actor_id = :usr AND deleted_at IS NULL ORDER BY created_at DESC FETCH FIRST 50 ROWS ONLY",
             new { usr = userId }, ct);
 
+    /// <inheritdoc />
     public Task<IReadOnlyList<IDictionary<string, object?>>> ListIssueNameRowsAsync(IReadOnlyList<string> issueIds, CancellationToken ct = default) =>
         TryQueryAsync("SELECT id, name FROM issues WHERE id IN :ids", new { ids = issueIds }, ct);
 
+    /// <summary>Chạy truy vấn trả về các dòng dạng dictionary, lỗi thì trả về rỗng.</summary>
     private async Task<IReadOnlyList<IDictionary<string, object?>>> TryQueryAsync(string sql, object args, CancellationToken ct = default)
     {
         try
@@ -180,8 +203,12 @@ public sealed class AccountStore(IDbConnectionFactory db) : IAccountStore
             return rows.Select(r => (IDictionary<string, object?>)new Dictionary<string, object?>(
                 (IDictionary<string, object?>)r, StringComparer.OrdinalIgnoreCase)).ToList();
         }
-        catch (OracleException) { return []; }
+        catch (OracleException)
+        {
+            return [];
+        }
     }
 
+    /// <summary>Chuyển chuỗi rỗng thành null.</summary>
     private static string? N(string? s) => string.IsNullOrEmpty(s) ? null : s;
 }

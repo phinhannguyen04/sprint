@@ -14,6 +14,7 @@ public sealed class GithubStore(IDbConnectionFactory db) : IGithubStore
     private const string LinkCols = @"id, repo_issue_id, github_issue_id, issue_url, issue_id, repository_sync_id, project_id, workspace_id, kind, state, title,
         draft, merged_at, closed_at, author_login, base_branch, head_branch, detection_source, created_at, updated_at, created_by_id, updated_by_id";
 
+    /// <inheritdoc />
     public async Task CreateRepoAsync(GithubRepositoryRow r, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -33,9 +34,12 @@ public sealed class GithubStore(IDbConnectionFactory db) : IGithubStore
                 p_cb = r.CreatedById?.ToString(),
             });
         var fresh = await c.QuerySingleAsync<GithubRepositoryRow>($"SELECT {RepoCols} FROM github_repositories WHERE id = :p_id", new { p_id = r.Id.ToString() });
-        r.CreatedAt = fresh.CreatedAt; r.UpdatedAt = fresh.UpdatedAt; r.Config = fresh.Config;
+        r.CreatedAt = fresh.CreatedAt;
+        r.UpdatedAt = fresh.UpdatedAt;
+        r.Config = fresh.Config;
     }
 
+    /// <inheritdoc />
     public async Task<GithubRepositoryRow?> GetRepoAsync(Guid id, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -43,6 +47,7 @@ public sealed class GithubStore(IDbConnectionFactory db) : IGithubStore
             $"SELECT {RepoCols} FROM github_repositories WHERE id = :p_id AND deleted_at IS NULL", new { p_id = id.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task DeleteRepoAsync(Guid id, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -51,6 +56,7 @@ public sealed class GithubStore(IDbConnectionFactory db) : IGithubStore
     }
 
     // ---- repository syncs ----
+    /// <inheritdoc />
     public async Task CreateSyncAsync(GithubRepositorySyncRow s, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -72,9 +78,11 @@ public sealed class GithubStore(IDbConnectionFactory db) : IGithubStore
                 p_cb = s.CreatedById?.ToString(),
             });
         var fresh = await c.QuerySingleAsync<GithubRepositorySyncRow>($"SELECT {SyncCols} FROM github_repository_syncs WHERE id = :p_id", new { p_id = s.Id.ToString() });
-        s.CreatedAt = fresh.CreatedAt; s.UpdatedAt = fresh.UpdatedAt;
+        s.CreatedAt = fresh.CreatedAt;
+        s.UpdatedAt = fresh.UpdatedAt;
     }
 
+    /// <inheritdoc />
     public async Task<GithubRepositorySyncRow?> GetSyncByProjectAsync(Guid projectId, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -82,6 +90,7 @@ public sealed class GithubStore(IDbConnectionFactory db) : IGithubStore
             $"SELECT {SyncCols} FROM github_repository_syncs WHERE project_id = :p_proj AND deleted_at IS NULL", new { p_proj = projectId.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<GithubRepositorySyncRow>> ListSyncsByGithubRepoAsync(Guid workspaceId, long repositoryId, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -93,6 +102,7 @@ public sealed class GithubStore(IDbConnectionFactory db) : IGithubStore
             new { p_ws = workspaceId.ToString(), p_rid = repositoryId })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task UpdateSyncAsync(GithubRepositorySyncRow s, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -112,6 +122,7 @@ public sealed class GithubStore(IDbConnectionFactory db) : IGithubStore
             });
     }
 
+    /// <inheritdoc />
     public async Task DeleteSyncAsync(Guid id, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -120,6 +131,7 @@ public sealed class GithubStore(IDbConnectionFactory db) : IGithubStore
     }
 
     // ---- PR <-> issue links ----
+    /// <inheritdoc />
     public async Task<IReadOnlyList<GithubIssueSyncRow>> ListLinksByIssueAsync(Guid issueId, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -128,6 +140,7 @@ public sealed class GithubStore(IDbConnectionFactory db) : IGithubStore
             new { p_issue = issueId.ToString() })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<GithubIssueSyncRow>> ListLinksByPrAsync(Guid syncId, long repoIssueId, string kind, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -136,6 +149,7 @@ public sealed class GithubStore(IDbConnectionFactory db) : IGithubStore
             new { p_sync = syncId.ToString(), p_rid = repoIssueId, p_kind = kind })).AsList();
     }
 
+    /// <inheritdoc />
     public async Task<GithubIssueSyncRow?> GetLinkAsync(Guid id, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -143,6 +157,7 @@ public sealed class GithubStore(IDbConnectionFactory db) : IGithubStore
             $"SELECT {LinkCols} FROM github_issue_syncs WHERE id = :p_id AND deleted_at IS NULL", new { p_id = id.ToString() });
     }
 
+    /// <inheritdoc />
     public async Task DeleteLinkAsync(Guid id, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -216,17 +231,26 @@ public sealed class GithubStore(IDbConnectionFactory db) : IGithubStore
         return await c.QuerySingleAsync<GithubIssueSyncRow>($"SELECT {LinkCols} FROM github_issue_syncs WHERE id = :p_id", new { p_id = g.Id.ToString() });
     }
 
+    /// <summary>Cắt chuỗi theo độ dài tối đa.</summary>
     private static string? Trunc(string? s, int n) => s is null ? null : s.Length <= n ? s : s[..n];
 
+    /// <inheritdoc />
     public async Task<Dictionary<Guid, IssueSummary>> SummaryForIssuesAsync(Guid projectId, IReadOnlyList<Guid> issueIds, CancellationToken ct)
     {
         var o = new Dictionary<Guid, IssueSummary>();
-        if (issueIds.Count == 0) return o;
+        if (issueIds.Count == 0)
+        {
+            return o;
+        }
         using var c = await db.OpenAsync(ct);
         var p = new DynamicParameters();
         p.Add("p_proj", projectId.ToString());
         var names = new List<string>();
-        for (var i = 0; i < issueIds.Count; i++) { p.Add("p_i" + i, issueIds[i].ToString()); names.Add(":p_i" + i); }
+        for (var i = 0; i < issueIds.Count; i++)
+        {
+            p.Add("p_i" + i, issueIds[i].ToString());
+            names.Add(":p_i" + i);
+        }
         var inList = string.Join(",", names);
         var rows = await c.QueryAsync<IssueSummary>(
             $@"SELECT issue_id, COUNT(*) AS total,
@@ -252,6 +276,7 @@ public sealed class GithubStore(IDbConnectionFactory db) : IGithubStore
     }
 
     // ---- inbound webhook log ----
+    /// <inheritdoc />
     public async Task<bool> EventExistsAsync(string deliveryId, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);
@@ -279,9 +304,13 @@ public sealed class GithubStore(IDbConnectionFactory db) : IGithubStore
                 });
             return true;
         }
-        catch (OracleException e) when (e.Number == 1) { return false; }
+        catch (OracleException e) when (e.Number == 1)
+        {
+            return false;
+        }
     }
 
+    /// <inheritdoc />
     public async Task MarkEventProcessedAsync(Guid id, string status, string? error, CancellationToken ct)
     {
         using var c = await db.OpenAsync(ct);

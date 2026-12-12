@@ -17,6 +17,7 @@ public sealed class WorkspaceInvite
     public Guid? CreatedById { get; set; }
     public Guid? UpdatedById { get; set; }
 
+    /// <summary>Chuyển lời mời workspace thành object JSON để trả về client.</summary>
     public Dictionary<string, object?> ToJson()
     {
         var d = new Dictionary<string, object?>
@@ -27,11 +28,25 @@ public sealed class WorkspaceInvite
             ["accepted"] = Accepted,
             ["token"] = Token,
         };
-        if (!string.IsNullOrEmpty(Message)) d["message"] = Message;
-        if (RespondedAt is not null) d["responded_at"] = ExtrasJson.Utc(RespondedAt);
-        d["role"] = Role; d["created_at"] = ExtrasJson.Utc(CreatedAt); d["updated_at"] = ExtrasJson.Utc(UpdatedAt);
-        if (CreatedById is not null) d["created_by_id"] = CreatedById;
-        if (UpdatedById is not null) d["updated_by_id"] = UpdatedById;
+        if (!string.IsNullOrEmpty(Message))
+        {
+            d["message"] = Message;
+        }
+        if (RespondedAt is not null)
+        {
+            d["responded_at"] = ExtrasJson.Utc(RespondedAt);
+        }
+        d["role"] = Role;
+        d["created_at"] = ExtrasJson.Utc(CreatedAt);
+        d["updated_at"] = ExtrasJson.Utc(UpdatedAt);
+        if (CreatedById is not null)
+        {
+            d["created_by_id"] = CreatedById;
+        }
+        if (UpdatedById is not null)
+        {
+            d["updated_by_id"] = UpdatedById;
+        }
         return d;
     }
 }

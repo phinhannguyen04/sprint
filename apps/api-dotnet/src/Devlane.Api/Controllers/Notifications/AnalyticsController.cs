@@ -23,11 +23,13 @@ public sealed class AnalyticsController(
     AnalyticsService analyticsService
 ) : NotificationsAnalyticsControllerBase
 {
+    /// <summary>API: lấy số liệu phân tích workspace.</summary>
     [HttpGet("api/workspaces/{slug}/analytics/")]
     public Task<IResult> GetWorkspaceAnalytics([FromRoute] string slug) =>
         Run(HttpContext, async () =>
         Results.Ok((await analyticsService.WorkspaceAsync(slug, HttpContext.Me().Id, HttpContext.RequestAborted)).ToJson()), "Internal server error", e => AnalyticsMap(e, false));
 
+    /// <summary>API: xuất số liệu workspace ra CSV.</summary>
     [HttpGet("api/workspaces/{slug}/analytics/export/")]
     public Task<IResult> ExportWorkspaceAnalytics([FromRoute] string slug) =>
         Run(HttpContext, async () =>
@@ -37,24 +39,32 @@ public sealed class AnalyticsController(
             return Csv($"workspace-{safe}-analytics-{DateTime.Now:yyyy-MM-dd}.csv", "Issue ID", rows);
         }, "Failed to fetch workspace data", e => AnalyticsMap(e, false));
 
+    /// <summary>API: lấy số liệu phân tích project.</summary>
     [HttpGet("api/workspaces/{slug}/projects/{projectId}/analytics/")]
     public Task<IResult> GetProjectAnalytics(
         [FromRoute] string slug,
         [FromRoute] string projectId
     )
     {
-        if (!Guid.TryParse(projectId, out var pid)) return Task.FromResult(Er(400, "invalid project ID"));
+        if (!Guid.TryParse(projectId, out var pid))
+        {
+            return Task.FromResult(Er(400, "invalid project ID"));
+        }
         return Run(HttpContext, async () => Results.Ok((await analyticsService.ProjectAsync(slug, pid, HttpContext.Me().Id, HttpContext.RequestAborted)).ToJson()),
             "Internal server error", e => AnalyticsMap(e, true));
     }
 
+    /// <summary>API: xuất số liệu project ra CSV.</summary>
     [HttpGet("api/workspaces/{slug}/projects/{projectId}/analytics/export/")]
     public Task<IResult> ExportProjectAnalytics(
         [FromRoute] string slug,
         [FromRoute] string projectId
     )
     {
-        if (!Guid.TryParse(projectId, out var pid)) return Task.FromResult(Er(400, "invalid project ID"));
+        if (!Guid.TryParse(projectId, out var pid))
+        {
+            return Task.FromResult(Er(400, "invalid project ID"));
+        }
         return Run(HttpContext, async () =>
         {
             var rows = await analyticsService.ExportProjectAsync(slug, pid, HttpContext.Me().Id, HttpContext.RequestAborted);

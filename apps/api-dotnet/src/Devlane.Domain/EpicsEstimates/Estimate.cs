@@ -18,6 +18,7 @@ public sealed class Estimate
     public Guid? UpdatedById { get; set; }
     public List<EstimatePoint> Points { get; set; } = [];
 
+    /// <summary>Chuyển bộ ước lượng thành object JSON để trả về client.</summary>
     public Dictionary<string, object?> ToJson()
     {
         var d = new Dictionary<string, object?>

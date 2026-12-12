@@ -26,6 +26,7 @@ public sealed class IssueView
     public Guid? UpdatedById { get; set; }
     public bool IsFavorite { get; set; }
 
+    /// <summary>Chuyển view thành object JSON để trả về client.</summary>
     public Dictionary<string, object?> ToJson()
     {
         var d = new Dictionary<string, object?> { ["id"] = Id, ["name"] = Name };
@@ -46,7 +47,10 @@ public sealed class IssueView
         d["updated_at"] = ViewJson.U(UpdatedAt);
         ViewJson.Put(d, "created_by_id", CreatedById);
         ViewJson.Put(d, "updated_by_id", UpdatedById);
-        if (IsFavorite) d["is_favorite"] = true;
+        if (IsFavorite)
+        {
+            d["is_favorite"] = true;
+        }
         return d;
     }
 }

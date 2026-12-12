@@ -25,6 +25,7 @@ public sealed class Page
     public Guid? CreatedById { get; set; }
     public Guid? UpdatedById { get; set; }
 
+    /// <summary>Chuyển trang thành object JSON để trả về client.</summary>
     public Dictionary<string, object?> ToJson()
     {
         var d = new Dictionary<string, object?> { ["id"] = Id, ["name"] = Name ?? "" };
@@ -34,7 +35,10 @@ public sealed class Page
         d["access"] = AccessLevel;
         ViewJson.Put(d, "color", Color);
         ViewJson.Put(d, "parent_id", ParentId);
-        if (ArchivedAt is { } a) d["archived_at"] = ViewJson.U(a);
+        if (ArchivedAt is { } a)
+        {
+            d["archived_at"] = ViewJson.U(a);
+        }
         d["is_locked"] = IsLocked;
         ViewJson.PutMap(d, "view_props", ViewProps);
         ViewJson.PutMap(d, "logo_props", LogoProps);

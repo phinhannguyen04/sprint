@@ -40,8 +40,14 @@ public sealed class Webhook
             ["created_at"] = ExtrasJson.Utc(CreatedAt),
             ["updated_at"] = ExtrasJson.Utc(UpdatedAt),
         };
-        if (CreatedById is not null) d["created_by_id"] = CreatedById;
-        if (UpdatedById is not null) d["updated_by_id"] = UpdatedById;
+        if (CreatedById is not null)
+        {
+            d["created_by_id"] = CreatedById;
+        }
+        if (UpdatedById is not null)
+        {
+            d["updated_by_id"] = UpdatedById;
+        }
         return d;
     }
 }

@@ -36,6 +36,7 @@ public sealed class Project
     public int CloseIn { get; set; }
     public DateTime? ArchivedAt { get; set; }
 
+    /// <summary>Chuyển project thành object JSON để trả về client.</summary>
     public Dictionary<string, object?> ToJson()
     {
         var d = new Dictionary<string, object?> { ["id"] = Id, ["workspace_id"] = WorkspaceId, ["name"] = Name };
@@ -51,7 +52,10 @@ public sealed class Project
         ProjectJson.Put(d, "updated_by_id", UpdatedById);
         ProjectJson.Put(d, "default_state_id", DefaultStateId);
         ProjectJson.Put(d, "emoji", Emoji);
-        if (!string.IsNullOrWhiteSpace(IconProp) && JsonNode.Parse(IconProp) is JsonObject o && o.Count > 0) d["icon_prop"] = o;
+        if (!string.IsNullOrWhiteSpace(IconProp) && JsonNode.Parse(IconProp) is JsonObject o && o.Count > 0)
+        {
+            d["icon_prop"] = o;
+        }
         d["module_view"] = ModuleView;
         d["cycle_view"] = CycleView;
         d["issue_views_view"] = IssueViewsView;
@@ -63,7 +67,10 @@ public sealed class Project
         d["timezone"] = Timezone;
         d["archive_in"] = ArchiveIn;
         d["close_in"] = CloseIn;
-        if (ArchivedAt is not null) d["archived_at"] = ProjectJson.U(ArchivedAt.Value);
+        if (ArchivedAt is not null)
+        {
+            d["archived_at"] = ProjectJson.U(ArchivedAt.Value);
+        }
         return d;
     }
 }

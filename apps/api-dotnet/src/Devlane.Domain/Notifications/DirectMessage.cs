@@ -13,6 +13,7 @@ public sealed class DirectMessage
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
+    /// <summary>Chuyển tin nhắn thành object JSON để trả về client.</summary>
     public Dictionary<string, object?> ToJson()
     {
         var d = new Dictionary<string, object?>
@@ -23,7 +24,10 @@ public sealed class DirectMessage
             ["receiver_id"] = ReceiverId.ToString(),
             ["body"] = Body,
         };
-        if (ReadAt is not null) d["read_at"] = UtcTime.Of(ReadAt);
+        if (ReadAt is not null)
+        {
+            d["read_at"] = UtcTime.Of(ReadAt);
+        }
         d["created_at"] = UtcTime.Of(CreatedAt);
         d["updated_at"] = UtcTime.Of(UpdatedAt);
         return d;

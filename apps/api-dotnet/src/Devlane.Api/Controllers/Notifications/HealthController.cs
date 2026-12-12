@@ -23,10 +23,12 @@ public sealed class HealthController(
     IDatabaseHealth databaseHealth
 ) : NotificationsAnalyticsControllerBase
 {
+    /// <summary>API: kiểm tra tiến trình còn hoạt động.</summary>
     [HttpGet("health")]
     public IResult GetHealth() =>
         Results.Json(new { status = "ok" });
 
+    /// <summary>API: kiểm tra hệ thống sẵn sàng (kết nối database).</summary>
     [HttpGet("ready")]
     public async Task<IResult> GetReady()
     {

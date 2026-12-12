@@ -6,6 +6,7 @@ namespace Devlane.Application.Integrations;
 
 public sealed class QueueUserMailer(IQueuePublisher queue, IMailSender mail) : IUserMailer
 {
+    /// <inheritdoc />
     public Task SendEmailChangeCodeAsync(string toEmail, string code, Guid userId, CancellationToken ct = default) =>
         MailDelivery.SendAsync(queue, mail, new SendEmailPayload
         {

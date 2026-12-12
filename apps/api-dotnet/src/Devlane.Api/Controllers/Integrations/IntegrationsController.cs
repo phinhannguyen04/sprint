@@ -21,16 +21,19 @@ public sealed class IntegrationsController(
     IntegrationService integrationService
 ) : IntegrationsControllerBase
 {
+    /// <summary>API: liệt kê các tích hợp được hỗ trợ.</summary>
     [HttpGet("api/integrations/")]
     public Task<IResult> ListAvailable() =>
         Run(HttpContext, async () =>
         Results.Ok((await integrationService.ListAvailableAsync(HttpContext.RequestAborted)).Select(i => i.ToJson()).ToList()));
 
+    /// <summary>API: liệt kê các tích hợp đã cài.</summary>
     [HttpGet("api/workspaces/{slug}/integrations/")]
     public Task<IResult> ListInstalled([FromRoute] string slug) =>
         Run(HttpContext, async () =>
         Results.Ok((await integrationService.ListInstalledAsync(slug, HttpContext.Me().Id, HttpContext.RequestAborted)).Select(i => i.ToJson()).ToList()));
 
+    /// <summary>API: gỡ một tích hợp.</summary>
     [HttpDelete("api/workspaces/{slug}/integrations/{provider}/")]
     public Task<IResult> Uninstall([FromRoute] string slug, [FromRoute] string provider) =>
         Run(HttpContext, async () =>

@@ -11,6 +11,7 @@ public sealed class MemberRow
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
+    /// <summary>Chuyển thành viên workspace thành object JSON để trả về client.</summary>
     public Dictionary<string, object?> ToJson() => new()
     {
         ["id"] = Id,

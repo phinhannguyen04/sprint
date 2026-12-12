@@ -6,6 +6,7 @@ namespace Devlane.Infrastructure.Hosting;
 
 public sealed class InfraWarmup(IServiceProvider sp) : BackgroundService
 {
+    /// <inheritdoc />
     protected override Task ExecuteAsync(CancellationToken stoppingToken) => Task.Run(() =>
     {
         _ = sp.GetRequiredService<IRedisService>();

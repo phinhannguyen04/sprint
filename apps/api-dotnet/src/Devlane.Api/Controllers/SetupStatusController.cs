@@ -20,6 +20,7 @@ public sealed class SetupStatusController(
     IUserStore userStore
 ) : CoreControllerBase
 {
+    /// <summary>API: cho biết instance đã được thiết lập hay chưa.</summary>
     [HttpGet("api/instance/setup-status/")]
     public async Task<IResult> GetSetupStatus(CancellationToken ct) =>
         Results.Ok(new { setup_required = await userStore.CountAsync(ct) == 0 });
