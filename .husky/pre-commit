@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 set -e
 
-echo "🔍 lint-staged (ESLint/Prettier staged UI, gofmt staged API)..."
+echo "🔍 lint-staged (ESLint/Prettier staged UI, build/test .NET API)..."
 npx lint-staged
 
 STAGED_FILES=$(git diff --cached --name-only --diff-filter=ACM)
@@ -12,9 +12,9 @@ if echo "$STAGED_FILES" | grep -qE '^apps/web/'; then
   npm --prefix apps/web run lint
 fi
 
-if echo "$STAGED_FILES" | grep -qE '^apps/api/.*\.go$|^apps/api/go\.(mod|sum)$'; then
-  echo "🔧 API: go vet + go test..."
-  (cd apps/api && go vet ./... && go test ./...)
+if echo "$STAGED_FILES" | grep -qE '^apps/api-dotnet/'; then
+  echo "🔧 API: dotnet test..."
+  dotnet test apps/api-dotnet/tests/Devlane.Api.Tests
 fi
 
 echo "✅ pre-commit OK"

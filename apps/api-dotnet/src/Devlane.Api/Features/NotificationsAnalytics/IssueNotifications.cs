@@ -1,0 +1,124 @@
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Devlane.Api.Features.Issues;
+using Devlane.Api.Features.Projects;
+using Devlane.Api.Stores;
+
+namespace Devlane.Api.Features.NotificationsAnalytics;
+
+/// <summary>
+/// In-app part of Go service.NotificationService fan-out (IssueAssigned/Mentioned/Commented/StateChanged/FieldChanged/Deleted/Poker).
+/// Receivers = assignees ∪ creator ∪ subscribers (+ mentioned), minus the actor, minus non-workspace-members; preference gating and the
+/// realtime push happen in <see cref="NotificationService.EmitAsync"/>. Email and Slack fan-out are not ported.
+/// </summary>
+public sealed partial class IssueNotifications(
+    NotificationService notifications, UserStore users, ProjectStore projects, StateStore states,
+    IssueStore issues, IssueSubscriberStore subs, WorkspaceStore workspaces, ILogger<IssueNotifications> log) : IIssueEvents
+{
+    [GeneratedRegex("<[^>]*>")] private static partial Regex TagRx();
+
+    public Task IssueAssignedAsync(Issue issue, Guid actor, IReadOnlyList<Guid> assignees, CancellationToken ct) =>
+        Emit(issue, assignees, actor, NotifSender.Assigned, ct);
+
+    public Task IssueMentionedAsync(Issue issue, Guid actor, IReadOnlyList<Guid> mentioned, string where, CancellationToken ct) =>
+        Emit(issue, mentioned, actor, NotifSender.Mentioned, ct, context: where);
+
+    public async Task IssueCommentedAsync(Issue issue, Guid actor, string comment, IReadOnlyList<Guid> mentioned, CancellationToken ct)
+    {
+        var receivers = (await ReceiversAsync(issue, ct)).Concat(mentioned).ToList();
+        var preview = TagRx().Replace(comment ?? "", "").Trim();
+        if (preview.Length > 140) preview = preview[..140];
+        await Emit(issue, receivers, actor, NotifSender.Commented, ct, preview: preview, context: "comment", mentionSet: mentioned.ToHashSet());
+    }
+
+    public async Task IssueStateChangedAsync(Issue issue, Guid actor, Guid? prevState, Guid? newState, CancellationToken ct) =>
+        await Emit(issue, await ReceiversAsync(issue, ct), actor, NotifSender.StateChanged, ct,
+            field: "state", before: await StateName(prevState, ct), after: await StateName(newState, ct));
+
+    public async Task IssueFieldChangedAsync(Issue issue, Guid actor, string field, string oldValue, string newValue, CancellationToken ct)
+    {
+        if (field == "") return;
+        await Emit(issue, await ReceiversAsync(issue, ct), actor, NotifSender.Subscribed, ct, field: field, before: oldValue, after: newValue);
+    }
+
+    public Task IssuePokerStartedAsync(Issue issue, Guid actor, IReadOnlyList<Guid> receivers, CancellationToken ct) =>
+        Emit(issue, receivers, actor, NotifSender.Poker, ct);
+
+    /// <summary>Drop inbox rows pointing at the deleted issue so users don't land on a 404.</summary>
+    public async Task IssueDeletedAsync(Guid issueId, CancellationToken ct)
+    {
+        try { await notifications.DeleteByEntityAsync(issueId, ct); }
+        catch (Exception ex) { log.LogWarning(ex, "notification cleanup on issue delete failed for {IssueId}", issueId); }
+    }
+
+    private async Task<List<Guid>> ReceiversAsync(Issue issue, CancellationToken ct)
+    {
+        var r = new List<Guid>(await issues.ListAssigneesForIssueAsync(issue.Id, ct));
+        if (issue.CreatedById is { } c) r.Add(c);
+        r.AddRange(await subs.ListByIssueAsync(issue.Id, ct));
+        return r;
+    }
+
+    private async Task<string> StateName(Guid? id, CancellationToken ct) =>
+        id is { } g && g != Guid.Empty && await states.GetByIdAsync(g, ct) is { } s ? s.Name : "";
+
+    private async Task Emit(Issue issue, IEnumerable<Guid> receivers, Guid actor, string sender, CancellationToken ct,
+        string field = "", string before = "", string after = "", string preview = "", string context = "", HashSet<Guid>? mentionSet = null)
+    {
+        try
+        {
+            var allowed = new List<Guid>();
+            foreach (var id in receivers.Distinct().Where(x => x != Guid.Empty && x != actor))
+                if (await workspaces.GetMemberRoleAsync(issue.WorkspaceId, id, ct) is not null) allowed.Add(id);
+            if (allowed.Count == 0) return;
+
+            var actorName = await ActorName(actor, ct);
+            var ident = (await projects.GetByIdAsync(issue.ProjectId, ct))?.Identifier is { Length: > 0 } p ? p : "ISSUE";
+            var issueRef = $"{ident}-{issue.SequenceId}";
+
+            // Mentioned receivers of a comment get sender=mentioned (one template per effective sender).
+            foreach (var group in allowed.GroupBy(id => mentionSet?.Contains(id) == true ? NotifSender.Mentioned : sender))
+            {
+                var msg = new JsonObject
+                {
+                    ["actor"] = new JsonObject { ["id"] = actor.ToString(), ["display_name"] = actorName },
+                    ["issue"] = new JsonObject { ["id"] = issue.Id.ToString(), ["name"] = issue.Name, ["sequence_id"] = issue.SequenceId, ["project_identifier"] = ident },
+                };
+                if (field != "") msg["field"] = field;
+                if (before != "") msg["before"] = before;
+                if (after != "") msg["after"] = after;
+                if (preview != "") msg["comment_preview"] = preview;
+                if (context != "") msg["context"] = context;
+                await notifications.EmitAsync(group, new Notification
+                {
+                    Title = Title(group.Key, actorName, issueRef, field, before, after), Message = msg.ToJsonString(), Sender = group.Key,
+                    WorkspaceId = issue.WorkspaceId, ProjectId = issue.ProjectId, TriggeredById = actor, EntityIdentifier = issue.Id, EntityName = "issue",
+                }, ct);
+            }
+        }
+        catch (Exception ex) { log.LogWarning(ex, "notification fan-out failed for issue {IssueId}", issue.Id); }
+    }
+
+    private async Task<string> ActorName(Guid id, CancellationToken ct)
+    {
+        if (id == Guid.Empty || await users.GetByIdAsync(id, ct) is not { } u) return "Someone";
+        if (!string.IsNullOrEmpty(u.DisplayName)) return u.DisplayName;
+        var full = $"{u.FirstName} {u.LastName}".Trim();
+        return full != "" ? full : u.Username != "" ? u.Username : "Someone";
+    }
+
+    private static string Title(string sender, string actor, string issueRef, string field, string before, string after) => sender switch
+    {
+        NotifSender.Assigned => $"{actor} assigned you to {issueRef}",
+        NotifSender.Mentioned => $"{actor} mentioned you in {issueRef}",
+        NotifSender.Commented => $"{actor} commented on {issueRef}",
+        NotifSender.Poker => $"{actor} started planning poker on {issueRef} — cast your estimate",
+        NotifSender.StateChanged => before != "" && after != "" ? $"{actor} moved {issueRef} from {before} to {after}"
+            : after != "" ? $"{actor} set {issueRef} state to {after}" : $"{actor} changed the state of {issueRef}",
+        NotifSender.Subscribed => before != "" && after != "" ? $"{actor} changed {Human(field)} of {issueRef} from {before} to {after}"
+            : after != "" ? $"{actor} set {Human(field)} of {issueRef} to {after}" : $"{actor} updated {Human(field)} on {issueRef}",
+        _ => $"{actor} updated {issueRef}",
+    };
+
+    private static string Human(string f) => f switch { "start_date" => "start date", "target_date" => "due date", "name" => "title", _ => f };
+}

@@ -6,7 +6,7 @@ Router 7).
 ## Prerequisites
 
 - Node.js (see the root `package.json`/CI config for the version used)
-- The Devlane API running locally (see `apps/api/README.md`) — or set
+- The Devlane API running locally (see `apps/api-dotnet/MIGRATION.md`) — or set
   `VITE_API_BASE_URL` to point at a different instance.
 
 ## Local setup

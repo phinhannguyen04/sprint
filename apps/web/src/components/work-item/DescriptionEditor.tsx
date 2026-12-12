@@ -104,7 +104,7 @@ export function DescriptionEditor({
 
   // Sync external changes (e.g. parent refetches description from the API).
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || editor.isDestroyed) return;
     const incoming = normalize(initialHtml);
     if (incoming !== normalize(editor.getHTML()) && incoming !== lastSavedRef.current) {
       editor.commands.setContent(initialHtml || '');

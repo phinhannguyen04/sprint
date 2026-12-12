@@ -6,27 +6,21 @@ Thanks for your interest in contributing! This guide covers the repo layout, loc
 
 Devlane is a monorepo with two deployable apps under `apps/`:
 
-- **`apps/api/`** — Go backend (Gin + GORM + PostgreSQL).
+- **`apps/api-dotnet/`** — ASP.NET Core backend (Dapper + Oracle).
 - **`apps/web/`** — React 19 + TypeScript + Vite single-page app.
-- **`docker-compose.yml`** — local infrastructure (Postgres, Redis, RabbitMQ, MinIO).
+- **`docker-compose.yml`** — local infrastructure (Oracle, Redis, RabbitMQ, MinIO).
 
 ## Local development
 
-1. **Infra** — `docker compose up -d` (Postgres is published on host port **15432**, not 5432).
-2. **API** — from `apps/api`, copy `.env.example` to `.env`, set `DB_PORT=15432` plus your Postgres/Redis (and optional RabbitMQ/MinIO) settings, then `go run ./cmd/api`. Migrations run automatically on startup.
+1. **Infra** — `docker compose up -d` (Oracle is published on host port **1523**).
+2. **API** — create the Oracle app user once (see `apps/api-dotnet/MIGRATION.md`), copy `src/Devlane.Api/.env.example` to `.env`, then `dotnet run --project src/Devlane.Api` from `apps/api-dotnet`. Migrations run automatically on startup.
 3. **Web** — from `apps/web`, run `npm install` then `npm run dev` (defaults to port 5173).
-4. **First run** — either complete instance setup in the browser (create the admin account, then a workspace and project), **or** seed a ready-to-explore instance from `apps/api`:
-
-   ```sh
-   go run ./cmd/api seed
-   ```
-
-   This creates a demo user (`demo@devlane.test` / `Demo1234!`), a **Demo Workspace**, a **Getting Started** project with the standard workflow states, and a handful of sample work items. It's idempotent — re-running it is a no-op once the demo user exists. Sign in with those credentials at the web app. (Local-only demo credentials; never use them in a real deployment.)
+4. **First run** — complete instance setup in the browser (create the admin account, then a workspace and project).
 
 Before pushing, run the full check from the repo root:
 
 ```sh
-npm run validate   # web typecheck + lint + prettier check, then go vet + go test
+npm run validate   # web typecheck + lint + prettier check, then dotnet test
 ```
 
 ## Branching & pull requests
@@ -46,8 +40,8 @@ Common prefixes: `feat(scope):`, `fix(scope):`, `refactor(scope):`, `perf(scope)
 
 Git hooks (Husky) run automatically:
 
-- **pre-commit** — `lint-staged` (ESLint + Prettier on staged web files, `gofmt` on staged Go files); then a typecheck + lint for web changes and `go vet` + `go test` for Go changes.
-- **pre-push** — web typecheck + `go test ./...`.
+- **pre-commit** — `lint-staged` (ESLint + Prettier on staged web files); then a typecheck + lint for web changes and `dotnet test` for API changes.
+- **pre-push** — web typecheck + `dotnet test`.
 
 Don't bypass hooks with `--no-verify`. If a hook fails, fix the underlying lint/type/test failure.
 
@@ -69,7 +63,7 @@ You remain responsible for everything you submit: understand the change, make su
 
 ## Database migrations
 
-- Add paired files: `apps/api/migrations/NNNNNN_<name>.up.sql` **and** `.down.sql`.
+- Add `apps/api-dotnet/src/Devlane.Api/Migrations/NNNNNN_<name>.up.sql` (Oracle SQL); never edit a merged migration.
 - Migrations are applied automatically at startup by `database.RunMigrations`.
 - Never edit a migration after it has been merged — add a new one.
 

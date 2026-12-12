@@ -130,7 +130,8 @@ export function usePageEditor(opts: UsePageEditorOptions): Editor | null {
   // route param swap). We avoid forcing a reset on every render to preserve
   // selection state during autosave round-trips.
   useEffect(() => {
-    if (!editor || initialHtml === undefined) return;
+    // A destroyed editor (remount, StrictMode) has no schema: getHTML() would throw.
+    if (!editor || editor.isDestroyed || initialHtml === undefined) return;
     const incoming = normalize(initialHtml);
     // Skip when the incoming HTML already matches what's shown, or matches what
     // we last synced — e.g. an autosave echoing our own content back — so we
@@ -142,7 +143,7 @@ export function usePageEditor(opts: UsePageEditorOptions): Editor | null {
 
   // Toggle editability when the readOnly prop flips (e.g. archive/unlock).
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || editor.isDestroyed) return;
     editor.setEditable(!readOnly);
   }, [editor, readOnly]);
 

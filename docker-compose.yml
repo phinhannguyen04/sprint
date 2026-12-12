@@ -1,22 +1,6 @@
 # Local dev infra only — default credentials below, ports bound to loopback
 # so they're not reachable from other hosts on the network. Not for production use.
 services:
-  postgres:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: devlane
-    ports:
-      - "127.0.0.1:15432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d devlane"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-
   redis:
     image: redis:7-alpine
     ports:
@@ -62,8 +46,27 @@ services:
       timeout: 5s
       retries: 5
 
+  # Oracle Free (lite) for the ASP.NET Core port in apps/api-dotnet. Host port 1523 avoids clashing with
+  # other local Oracle containers on 1521/1522. SYS/SYSTEM password = ORACLE_PWD; app user is created by
+  # scripts/oracle/init-devlane-user.sql (run once after first start).
+  oracle:
+    image: container-registry.oracle.com/database/free:latest-lite
+    container_name: devlane-oracle
+    environment:
+      ORACLE_PWD: Devlane_Dev1
+    ports:
+      - "127.0.0.1:1523:1521"
+    volumes:
+      - oracle_data:/opt/oracle/oradata
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/oracle/checkDBStatus.sh"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 60s
+
 volumes:
-  postgres_data:
   redis_data:
   rabbitmq_data:
   minio_data:
+  oracle_data:

@@ -104,7 +104,7 @@ export function CommentEditor({
   // instance down on unmount, and destroying it on an initialHtml change left a
   // dead ProseMirror mounted mid-edit.
   useEffect(() => {
-    if (!editor || initialHtml === undefined) return;
+    if (!editor || editor.isDestroyed || initialHtml === undefined) return;
     if (normalize(initialHtml) !== normalize(editor.getHTML())) {
       editor.commands.setContent(initialHtml || '', { emitUpdate: false });
       setIsEmpty(normalize(editor.getHTML()) === '');

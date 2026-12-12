@@ -19,7 +19,7 @@ Closes #
 
 ## What changed
 
-### API (`apps/api/`)
+### API (`apps/api-dotnet/`)
 <!-- New endpoints, new env vars, new stores/services. Note routes with their HTTP verbs. -->
 -
 
@@ -75,7 +75,7 @@ Closes #
 
 - [ ] PR title follows Conventional Commits and is ≤ 100 chars
 - [ ] Trailing slashes on new routes match neighboring routes
-- [ ] New env vars documented in `internal/config/config.go`
+- [ ] New env vars documented in `Config/AppConfig.cs`
 - [ ] New instance settings reachable from the admin UI
 - [ ] No `--no-verify` bypass
 - [ ] Acceptance criteria from the linked issue are all met

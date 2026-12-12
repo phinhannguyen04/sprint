@@ -117,7 +117,7 @@ body:
     attributes:
       label: Deployment mode
       options:
-        - Local development (`docker compose up` + `npm run dev` + `go run ./cmd/api`)
+        - Local development (`docker compose up` + `npm run dev` + `dotnet run --project apps/api-dotnet/src/Devlane.Api`)
         - Self-hosted production
         - Other
     validations:
@@ -139,7 +139,7 @@ body:
     id: api_logs
     attributes:
       label: API logs
-      description: Relevant lines from `go run ./cmd/api` output. Redact session cookies / tokens.
+      description: Relevant lines from `dotnet run --project apps/api-dotnet/src/Devlane.Api` output. Redact session cookies / tokens.
       render: shell
 
   - type: textarea
