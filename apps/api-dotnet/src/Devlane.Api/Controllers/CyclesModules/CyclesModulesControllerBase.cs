@@ -14,33 +14,6 @@ public abstract class CyclesModulesControllerBase : ControllerBase
 {
     /// <summary>Trả về lỗi JSON với mã trạng thái.</summary>
     protected static IResult Err(int status, string msg) => ApiResults.Err(status, msg);
-    /// <summary>Chạy một action và chuyển ngoại lệ nghiệp vụ thành phản hồi HTTP.</summary>
-    protected static async Task<IResult> Run(HttpContext c, Func<Task<IResult>> f, string fail)
-    {
-        try
-        {
-            return await f();
-        }
-        catch (BadBody b)
-        {
-            return b.Detail is null ? Err(400, b.Message) : Results.Json(new { error = b.Message, detail = b.Detail }, statusCode: 400);
-        }
-        catch (CmException e)
-        {
-            return e.Code switch
-            {
-                CmError.NotFound => Err(404, "Not found"),
-                CmError.InvalidDates => Err(400, c.Items.TryGetValue("cm.datemsg", out var m) ? (string)m! : "start date must be on or before the end date"),
-                CmError.InvalidTarget => Err(400, "Invalid target cycle"),
-                _ => Err(500, fail),
-            };
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            c.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("CyclesModules").LogError(ex, "{Fail}", fail);
-            return Err(500, fail);
-        }
-    }
     // ---- request helpers ----
     protected static readonly string[] Rfc3339 = ["yyyy-MM-dd'T'HH:mm:ssK", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK"];
     /// <summary>Phân tích chuỗi thời gian thành UTC, null nếu không hợp lệ.</summary>

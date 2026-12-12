@@ -34,47 +34,6 @@ public abstract class NotificationsAnalyticsControllerBase : ControllerBase
             return null;
         }
     }
-    /// <summary>Chạy một action và chuyển ngoại lệ thành phản hồi theo hàm ánh xạ.</summary>
-    protected static async Task<IResult> Run(HttpContext c, Func<Task<IResult>> action, string failMsg, Func<Exception, IResult?>? map = null)
-    {
-        try
-        {
-            return await action();
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception e)
-        {
-            var r = map?.Invoke(e);
-            if (r is null)
-            {
-                c.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("NotificationsAnalytics").LogError(e, "{Msg}", failMsg);
-            }
-            return r ?? Er(500, failMsg);
-        }
-    }
-    /// <summary>Ánh xạ lỗi cấm truy cập thông báo thành 404.</summary>
-    protected static IResult? Notif404(Exception e) => e is NotifException { Code: NotifError.Forbidden } ? Er(404, "Not found") : null;
-    /// <summary>Ánh xạ lỗi chat thành phản hồi HTTP.</summary>
-    protected static IResult? ChatMap(Exception e) => e is not NotifException x ? null : x.Code switch
-    {
-        NotifError.ChatForbidden => Er(404, "Not found"),
-        NotifError.ChatEmpty => Er(400, "message is empty"),
-        NotifError.ChatTooLong => Er(400, "message is too long"),
-        NotifError.ChatSelf => Er(400, "cannot message yourself"),
-        _ => null,
-    };
-    /// <summary>Ánh xạ lỗi phân tích thành phản hồi HTTP.</summary>
-    protected static IResult? AnalyticsMap(Exception e, bool project) => e switch
-    {
-        WorkspaceException { Code: WsError.Forbidden } => Er(403, "Forbidden"),
-        WorkspaceException { Code: WsError.NotFound } => Er(404, "Workspace not found"),
-        ProjectException { Code: ProjectError.Forbidden } => Er(403, "Forbidden"),
-        ProjectException { Code: ProjectError.NotFound } => Er(404, "Project not found"),
-        _ => null,
-    };
     /// <summary>Trả về lỗi 400 kèm chi tiết.</summary>
     protected static IResult Invalid(string detail) => Results.Json(new { error = "Invalid request", detail }, statusCode: 400);
     /// <summary>Escape một ô CSV và chặn công thức độc hại (CSV injection).</summary>
@@ -111,25 +70,18 @@ public abstract class NotificationsAnalyticsControllerBase : ControllerBase
         }
     }
     /// <summary>Shared shape of the single-notification actions: validate the id, apply, 204.</summary>
-    protected static Task<IResult> Op(HttpContext c, string id, string fail, Func<Guid, Guid, CancellationToken, Task> act)
+    protected static async Task<IResult> Op(HttpContext c, string id, Func<Guid, Guid, CancellationToken, Task> act)
     {
         if (!Guid.TryParse(id, out var nid))
         {
-            return Task.FromResult(Er(400, "Invalid notification ID"));
+            return Er(400, "Invalid notification ID");
         }
-        return Run(c, async () =>
-{
-    await act(nid, c.Me().Id, c.RequestAborted);
-    return Results.NoContent();
-}, fail, Notif404);
+        await act(nid, c.Me().Id, c.RequestAborted);
+        return Results.NoContent();
     }
     public sealed record SnoozeBody(DateTimeOffset? Until);
     public sealed record ChatBody(string? Body);
     /// <summary>Lấy id workspace mà người gọi là thành viên.</summary>
     protected static async Task<Guid> WorkspaceForMember(WorkspaceService w, string slug, HttpContext c) =>
         (await w.GetWithRoleAsync(slug, c.Me().Id, c.RequestAborted)).Workspace.Id;
-    /// <summary>Ánh xạ lỗi workspace của tuỳ chọn thông báo thành 404.</summary>
-    protected static IResult? WsPrefMap(Exception e) => e is WorkspaceException ? Er(404, "Workspace not found") : null;
-    /// <summary>Ánh xạ lỗi project của tuỳ chọn thông báo thành 404.</summary>
-    protected static IResult? ProjPrefMap(Exception e) => e is ProjectException ? Er(404, "Project not found") : null;
 }

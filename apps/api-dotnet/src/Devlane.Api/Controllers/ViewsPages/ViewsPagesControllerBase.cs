@@ -17,53 +17,6 @@ public abstract class ViewsPagesControllerBase : ControllerBase
     protected const string RequiredName = "Key: 'Name' Error:Field validation for 'Name' failed on the 'required' tag";
     /// <summary>Trả về lỗi 400 khi JSON không hợp lệ.</summary>
     protected static IResult BadJson() => Results.Json(new { error = "Invalid request", detail = "invalid JSON" }, statusCode: 400);
-    /// <summary>Chạy một action và chuyển lỗi view/page thành phản hồi HTTP.</summary>
-    protected static async Task<IResult> Run(ILogger log, Func<Task<IResult>> f, string fail, bool projectNotFound404 = false)
-    {
-        try
-        {
-            return await f();
-        }
-        catch (BadBody b)
-        {
-            return Results.Json(new { error = b.Message, detail = b.Detail }, statusCode: 400);
-        }
-        catch (VpException e)
-        {
-            switch (e.Code)
-            {
-                case VpError.Forbidden:
-                case VpError.ViewNotFound:
-                case VpError.PageNotFound:
-                    return Err(404, "Not found");
-                case VpError.ProjectNotFound:
-                    return projectNotFound404 ? Err(404, "Not found") : Err(500, fail);
-                case VpError.PageReadOnly:
-                    return Err(403, "No permission to edit this page");
-                case VpError.PageLocked:
-                    return Err(409, "Page is locked");
-                case VpError.PageArchived:
-                    return Err(409, "Page is archived");
-                case VpError.PageNotArchived:
-                    return Err(409, "Page must be archived before deletion");
-                case VpError.PageBadParent:
-                    return Err(400, "Invalid parent page");
-                case VpError.PageBadRequest:
-                    return Err(400, "Invalid request");
-                case VpError.PageSameProject:
-                    return Err(400, "Page is already in that project");
-                case VpError.PageMoveConflict:
-                    return Err(409, "The page changed while moving. Try again.");
-                default:
-                    return Err(500, fail);
-            }
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            log.LogError(ex, "viewspages: {Fail}", fail);
-            return Err(500, fail);
-        }
-    }
     /// <summary>Chuyển danh sách sang JSON và trả về 200.</summary>
     protected static IResult List<T>(IEnumerable<T> xs, Func<T, Dictionary<string, object?>> f) => Results.Ok(xs.Select(f).ToList());
     /// <summary>Lấy một Guid tuỳ chọn từ body, ném lỗi nếu sai định dạng.</summary>

@@ -1,3 +1,4 @@
+using Devlane.Api.Errors;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -24,18 +25,20 @@ public sealed class ImportExportController(
 {
     /// <summary>API: liệt kê các lượt nhập dữ liệu.</summary>
     [HttpGet("api/workspaces/{slug}/projects/{projectId}/importers/")]
-    public Task<IResult> ListImporters([FromRoute] string slug, [FromRoute] string projectId)
+    [ImportErrors]
+    public async Task<IResult> ListImporters([FromRoute] string slug, [FromRoute] string projectId)
     {
         if (!Guid.TryParse(projectId, out var pid))
         {
-            return Task.FromResult(Err(400, "Invalid project ID"));
+            return Err(400, "Invalid project ID");
         }
-        return ImportRun(async () => Results.Ok((await importerService.ListAsync(slug, pid, HttpContext.Me().Id, HttpContext.RequestAborted)).Select(i => i.ToJson()).ToList()), HttpContext);
+        return Results.Ok((await importerService.ListAsync(slug, pid, HttpContext.Me().Id, HttpContext.RequestAborted)).Select(i => i.ToJson()).ToList());
     }
 
     /// <summary>API: lấy một lượt nhập dữ liệu.</summary>
     [HttpGet("api/workspaces/{slug}/projects/{projectId}/importers/{importerId}/")]
-    public Task<IResult> GetImporter(
+    [ImportErrors]
+    public async Task<IResult> GetImporter(
         [FromRoute] string slug,
         [FromRoute] string projectId,
         [FromRoute] string importerId
@@ -43,17 +46,18 @@ public sealed class ImportExportController(
     {
         if (!Guid.TryParse(projectId, out var pid))
         {
-            return Task.FromResult(Err(400, "Invalid project ID"));
+            return Err(400, "Invalid project ID");
         }
         if (!Guid.TryParse(importerId, out var id))
         {
-            return Task.FromResult(Err(400, "Invalid import ID"));
+            return Err(400, "Invalid import ID");
         }
-        return ImportRun(async () => Results.Ok((await importerService.GetAsync(slug, pid, HttpContext.Me().Id, id, HttpContext.RequestAborted)).ToJson()), HttpContext);
+        return Results.Ok((await importerService.GetAsync(slug, pid, HttpContext.Me().Id, id, HttpContext.RequestAborted)).ToJson());
     }
 
     /// <summary>API: nhập issue từ file CSV tải lên.</summary>
     [HttpPost("api/workspaces/{slug}/projects/{projectId}/importers/")]
+    [ImportErrors]
     public async Task<IResult> ImportCsv([FromRoute] string slug, [FromRoute] string projectId)
     {
         const long maxUpload = 10 << 20;
@@ -91,8 +95,7 @@ public sealed class ImportExportController(
         {
             return Err(400, "Could not read the uploaded file");
         }
-        return await ImportRun(async () =>
-            Results.Json((await importerService.CreateCsvAsync(slug, pid, HttpContext.Me().Id, file.FileName, text, HttpContext.RequestAborted)).ToJson(), statusCode: 201), HttpContext);
+        return Results.Json((await importerService.CreateCsvAsync(slug, pid, HttpContext.Me().Id, file.FileName, text, HttpContext.RequestAborted)).ToJson(), statusCode: 201);
     }
 
     /// <summary>API: xuất issue của các project được chọn.</summary>

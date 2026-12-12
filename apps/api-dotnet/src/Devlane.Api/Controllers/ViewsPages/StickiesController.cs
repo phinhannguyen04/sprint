@@ -1,3 +1,4 @@
+using Devlane.Api.Errors;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Devlane.Api.Common;
@@ -13,58 +14,57 @@ namespace Devlane.Api.Controllers.ViewsPages;
 [ApiController]
 [Authorize]
 public sealed class StickiesController(
-    ViewsPagesService viewsPagesService,
-    ILogger<StickiesController> logger
+    ViewsPagesService viewsPagesService
 ) : ViewsPagesControllerBase
 {
     /// <summary>API: liệt kê sticky.</summary>
     [HttpGet("api/workspaces/{slug}/stickies/")]
-    public Task<IResult> ListStickies([FromRoute] string slug) =>
-        Run(logger, async () =>
-        List(await viewsPagesService.ListStickiesAsync(slug, HttpContext.Me().Id, HttpContext.RequestAborted), x => x.ToJson()), "Failed to list stickies");
+    [ViewPageErrors("Failed to list stickies")]
+    public async Task<IResult> ListStickies([FromRoute] string slug) =>
+        List(await viewsPagesService.ListStickiesAsync(slug, HttpContext.Me().Id, HttpContext.RequestAborted), x => x.ToJson());
 
     /// <summary>API: tạo sticky.</summary>
     [HttpPost("api/workspaces/{slug}/stickies/")]
-    public Task<IResult> CreateSticky([FromRoute] string slug) =>
-        Run(logger, async () =>
+    [ViewPageErrors("Failed to create sticky")]
+    public async Task<IResult> CreateSticky([FromRoute] string slug)
+    {
+        var b = await Body.ReadAsync(HttpContext);
+        if (b is null)
         {
-            var b = await Body.ReadAsync(HttpContext);
-            if (b is null)
-            {
-                return BadJson();
-            }
-            var x = await viewsPagesService.CreateStickyAsync(slug, HttpContext.Me().Id, b.Str("name") ?? "", b.Str("description") ?? "", b.Str("color") ?? "", HttpContext.RequestAborted);
-            return Results.Json(x.ToJson(), statusCode: 201);
-        }, "Failed to create sticky");
+            return BadJson();
+        }
+        var x = await viewsPagesService.CreateStickyAsync(slug, HttpContext.Me().Id, b.Str("name") ?? "", b.Str("description") ?? "", b.Str("color") ?? "", HttpContext.RequestAborted);
+        return Results.Json(x.ToJson(), statusCode: 201);
+    }
 
     /// <summary>API: cập nhật sticky.</summary>
     [HttpPatch("api/workspaces/{slug}/stickies/{id}/")]
-    public Task<IResult> UpdateSticky([FromRoute] string slug, [FromRoute] string id) =>
-        Run(logger, async () =>
+    [ViewPageErrors("Failed to update sticky")]
+    public async Task<IResult> UpdateSticky([FromRoute] string slug, [FromRoute] string id)
+    {
+        if (!Guid.TryParse(id, out var sid))
         {
-            if (!Guid.TryParse(id, out var sid))
-            {
-                return Err(400, "Invalid sticky id");
-            }
-            var b = await Body.ReadAsync(HttpContext);
-            if (b is null)
-            {
-                return BadJson();
-            }
-            var x = await viewsPagesService.UpdateStickyAsync(slug, sid, HttpContext.Me().Id, b.Str("name") ?? "", b.Str("description") ?? "", b.Str("color") ?? "", HttpContext.RequestAborted);
-            return Results.Ok(x.ToJson());
-        }, "Failed to update sticky");
+            return Err(400, "Invalid sticky id");
+        }
+        var b = await Body.ReadAsync(HttpContext);
+        if (b is null)
+        {
+            return BadJson();
+        }
+        var x = await viewsPagesService.UpdateStickyAsync(slug, sid, HttpContext.Me().Id, b.Str("name") ?? "", b.Str("description") ?? "", b.Str("color") ?? "", HttpContext.RequestAborted);
+        return Results.Ok(x.ToJson());
+    }
 
     /// <summary>API: xoá sticky.</summary>
     [HttpDelete("api/workspaces/{slug}/stickies/{id}/")]
-    public Task<IResult> DeleteSticky([FromRoute] string slug, [FromRoute] string id) =>
-        Run(logger, async () =>
+    [ViewPageErrors("Failed to delete sticky")]
+    public async Task<IResult> DeleteSticky([FromRoute] string slug, [FromRoute] string id)
+    {
+        if (!Guid.TryParse(id, out var sid))
         {
-            if (!Guid.TryParse(id, out var sid))
-            {
-                return Err(400, "Invalid sticky id");
-            }
-            await viewsPagesService.DeleteStickyAsync(slug, sid, HttpContext.Me().Id, HttpContext.RequestAborted);
-            return Results.NoContent();
-        }, "Failed to delete sticky");
+            return Err(400, "Invalid sticky id");
+        }
+        await viewsPagesService.DeleteStickyAsync(slug, sid, HttpContext.Me().Id, HttpContext.RequestAborted);
+        return Results.NoContent();
+    }
 }

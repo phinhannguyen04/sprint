@@ -1,3 +1,4 @@
+using Devlane.Api.Errors;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Devlane.Api.Common;
@@ -17,86 +18,88 @@ public sealed class ProjectMembersController(
 {
     /// <summary>API: liệt kê thành viên project.</summary>
     [HttpGet("api/workspaces/{slug}/projects/{projectId}/members/")]
-    public Task<IResult> ListMembers([FromRoute] string slug, [FromRoute] string projectId) =>
-        Run(async () =>
+    [ProjectErrors("Failed to list members", NotFound = "Project not found")]
+    public async Task<IResult> ListMembers([FromRoute] string slug, [FromRoute] string projectId) =>
         !Guid.TryParse(projectId, out var pid) ? Err(400, "Invalid project ID")
-        : List(await projectService.ListMembersAsync(slug, pid, HttpContext.Me().Id, HttpContext.RequestAborted), m => m.ToJson()),
-        "Failed to list members", Nf("Project not found"));
+        : List(await projectService.ListMembersAsync(slug, pid, HttpContext.Me().Id, HttpContext.RequestAborted), m => m.ToJson());
 
     /// <summary>API: rời project.</summary>
     [HttpPost("api/workspaces/{slug}/projects/{projectId}/members/leave/")]
-    public Task<IResult> LeaveProject([FromRoute] string slug, [FromRoute] string projectId) =>
-        Run(async () =>
+    [ProjectErrors("Failed to leave project", NotFound = "Project not found")]
+    public async Task<IResult> LeaveProject([FromRoute] string slug, [FromRoute] string projectId)
+    {
+        if (!Guid.TryParse(projectId, out var pid))
         {
-            if (!Guid.TryParse(projectId, out var pid))
-            {
-                return Err(400, "Invalid project ID");
-            }
-            await projectService.LeaveAsync(slug, pid, HttpContext.Me().Id, HttpContext.RequestAborted);
-            return Results.NoContent();
-        }, "Failed to leave project", Nf("Project not found"));
+            return Err(400, "Invalid project ID");
+        }
+        await projectService.LeaveAsync(slug, pid, HttpContext.Me().Id, HttpContext.RequestAborted);
+        return Results.NoContent();
+    }
 
     /// <summary>API: lấy một thành viên project.</summary>
     [HttpGet("api/workspaces/{slug}/projects/{projectId}/members/{pk}/")]
-    public Task<IResult> GetMember(
+    [ProjectErrors("Failed to get member", NotFound = "Project not found")]
+    [ErrorResponse(ProjectError.MemberNotFound, 404, "Member not found")]
+    public async Task<IResult> GetMember(
         [FromRoute] string slug,
         [FromRoute] string projectId,
         [FromRoute] string pk
     ) =>
-        Run(async () =>
         !Guid.TryParse(projectId, out var pid) ? Err(400, "Invalid project ID")
         : !Guid.TryParse(pk, out var mid) ? Err(400, "Invalid member id")
-        : Ok((await projectService.GetMemberAsync(slug, pid, mid, HttpContext.Me().Id, HttpContext.RequestAborted)).ToJson()),
-        "Failed to get member", [.. Nf("Project not found"), (ProjectError.MemberNotFound, 404, "Member not found")]);
+        : Ok((await projectService.GetMemberAsync(slug, pid, mid, HttpContext.Me().Id, HttpContext.RequestAborted)).ToJson());
 
     /// <summary>API: đổi vai trò thành viên project.</summary>
     [HttpPatch("api/workspaces/{slug}/projects/{projectId}/members/{pk}/")]
-    public Task<IResult> UpdateMember(
+    [ProjectErrors("Failed to update member", NotFound = "Project not found")]
+    [ErrorResponse(ProjectError.MemberNotFound, 404, "Member not found")]
+    [ErrorResponse(ProjectError.InvalidRole, 400, "Invalid role")]
+    public async Task<IResult> UpdateMember(
         [FromRoute] string slug,
         [FromRoute] string projectId,
         [FromRoute] string pk
-    ) =>
-        Run(async () =>
+    )
+    {
+        if (!Guid.TryParse(projectId, out var pid))
         {
-            if (!Guid.TryParse(projectId, out var pid))
-            {
-                return Err(400, "Invalid project ID");
-            }
-            if (!Guid.TryParse(pk, out var mid))
-            {
-                return Err(400, "Invalid member id");
-            }
-            short? role = null;
-            try
-            {
-                role = (await Body.ReadAsync(HttpContext))?.Short("role");
-            }
-            catch (BadBody) { }
-            if (role is null)
-            {
-                return Results.Json(new { error = "Invalid request", detail = "role required" }, statusCode: 400);
-            }
-            return Ok((await projectService.UpdateMemberRoleAsync(slug, pid, mid, HttpContext.Me().Id, role.Value, HttpContext.RequestAborted)).ToJson());
-        }, "Failed to update member", [.. Nf("Project not found"), (ProjectError.MemberNotFound, 404, "Member not found"), (ProjectError.InvalidRole, 400, "Invalid role")]);
+            return Err(400, "Invalid project ID");
+        }
+        if (!Guid.TryParse(pk, out var mid))
+        {
+            return Err(400, "Invalid member id");
+        }
+        short? role = null;
+        try
+        {
+            role = (await Body.ReadAsync(HttpContext))?.Short("role");
+        }
+        catch (BadBody) { }
+        if (role is null)
+        {
+            return Results.Json(new { error = "Invalid request", detail = "role required" }, statusCode: 400);
+        }
+        return Ok((await projectService.UpdateMemberRoleAsync(slug, pid, mid, HttpContext.Me().Id, role.Value, HttpContext.RequestAborted)).ToJson());
+    }
 
     /// <summary>API: gỡ thành viên khỏi project.</summary>
     [HttpDelete("api/workspaces/{slug}/projects/{projectId}/members/{pk}/")]
-    public Task<IResult> DeleteMember(
+    [ProjectErrors("Failed to remove member", NotFound = "Project not found")]
+    [ErrorResponse(ProjectError.MemberNotFound, 404, "Member not found")]
+    public async Task<IResult> DeleteMember(
         [FromRoute] string slug,
         [FromRoute] string projectId,
         [FromRoute] string pk
-    ) =>
-        Run(async () =>
+    )
+    {
+        if (!Guid.TryParse(projectId, out var pid))
         {
-            if (!Guid.TryParse(projectId, out var pid))
-            {
-                return Err(400, "Invalid project ID");
-            }
-            if (!Guid.TryParse(pk, out var mid))
-            {
-                return Err(400, "Invalid member id");
-            }
-            await projectService.DeleteMemberAsync(slug, pid, mid, HttpContext.Me().Id, HttpContext.RequestAborted);
-            return Results.NoContent();
-        }, "Failed to remove member", [.. Nf("Project not found"), (ProjectError.MemberNotFound, 404, "Member not found")]);
+            return Err(400, "Invalid project ID");
+        }
+        if (!Guid.TryParse(pk, out var mid))
+        {
+            return Err(400, "Invalid member id");
+        }
+        await projectService.DeleteMemberAsync(slug, pid, mid, HttpContext.Me().Id, HttpContext.RequestAborted);
+        return Results.NoContent();
+    }
 }

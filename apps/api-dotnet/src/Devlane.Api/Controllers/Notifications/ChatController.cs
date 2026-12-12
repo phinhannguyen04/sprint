@@ -1,3 +1,4 @@
+using Devlane.Api.Errors;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -25,23 +26,24 @@ public sealed class ChatController(
 {
     /// <summary>API: liệt kê các cuộc trò chuyện.</summary>
     [HttpGet("api/workspaces/{slug}/chat/conversations/")]
-    public Task<IResult> ListConversations([FromRoute] string slug) =>
-        Run(HttpContext, async () =>
-        Results.Ok((await chatService.ConversationsAsync(slug, HttpContext.Me().Id, HttpContext.RequestAborted)).Select(x => x.ToJson())), "Failed to list conversations", ChatMap);
+    [ChatErrors("Failed to list conversations")]
+    public async Task<IResult> ListConversations([FromRoute] string slug) =>
+        Results.Ok((await chatService.ConversationsAsync(slug, HttpContext.Me().Id, HttpContext.RequestAborted)).Select(x => x.ToJson()));
 
     /// <summary>API: đếm tin nhắn chưa đọc.</summary>
     [HttpGet("api/workspaces/{slug}/chat/unread-count/")]
-    public Task<IResult> GetUnreadCount([FromRoute] string slug) =>
-        Run(HttpContext, async () =>
-        Results.Ok(new { total = await chatService.UnreadCountAsync(slug, HttpContext.Me().Id, HttpContext.RequestAborted) }), "Failed to count messages", ChatMap);
+    [ChatErrors("Failed to count messages")]
+    public async Task<IResult> GetUnreadCount([FromRoute] string slug) =>
+        Results.Ok(new { total = await chatService.UnreadCountAsync(slug, HttpContext.Me().Id, HttpContext.RequestAborted) });
 
     /// <summary>API: lấy tin nhắn với một thành viên.</summary>
     [HttpGet("api/workspaces/{slug}/chat/{userId}/messages/")]
-    public Task<IResult> ListMessages([FromRoute] string slug, [FromRoute] string userId)
+    [ChatErrors("Failed to load messages")]
+    public async Task<IResult> ListMessages([FromRoute] string slug, [FromRoute] string userId)
     {
         if (!Guid.TryParse(userId, out var peer))
         {
-            return Task.FromResult(Er(400, "Invalid user id"));
+            return Er(400, "Invalid user id");
         }
         DateTime? after = null;
         var a = (string?)Request.Query["after"];
@@ -49,16 +51,16 @@ public sealed class ChatController(
         {
             if (!DateTimeOffset.TryParse(a, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var t) || !a.Contains('T'))
             {
-                return Task.FromResult(Er(400, "Invalid after"));
+                return Er(400, "Invalid after");
             }
             after = t.UtcDateTime;
         }
-        return Run(HttpContext, async () => Results.Ok((await chatService.MessagesAsync(slug, HttpContext.Me().Id, peer, after, HttpContext.RequestAborted)).Select(m => m.ToJson())),
-            "Failed to load messages", ChatMap);
+        return Results.Ok((await chatService.MessagesAsync(slug, HttpContext.Me().Id, peer, after, HttpContext.RequestAborted)).Select(m => m.ToJson()));
     }
 
     /// <summary>API: gửi tin nhắn.</summary>
     [HttpPost("api/workspaces/{slug}/chat/{userId}/messages/")]
+    [ChatErrors("Failed to send message")]
     public async Task<IResult> CreateMessage([FromRoute] string slug, [FromRoute] string userId)
     {
         if (!Guid.TryParse(userId, out var peer))
@@ -70,7 +72,6 @@ public sealed class ChatController(
         {
             return Er(400, "Invalid request");
         }
-        return await Run(HttpContext, async () => Results.Json((await chatService.SendAsync(slug, HttpContext.Me().Id, peer, b.Body ?? "", HttpContext.RequestAborted)).ToJson(), statusCode: 201),
-            "Failed to send message", ChatMap);
+        return Results.Json((await chatService.SendAsync(slug, HttpContext.Me().Id, peer, b.Body ?? "", HttpContext.RequestAborted)).ToJson(), statusCode: 201);
     }
 }

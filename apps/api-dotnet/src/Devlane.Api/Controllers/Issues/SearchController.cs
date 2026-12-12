@@ -1,3 +1,4 @@
+using Devlane.Api.Errors;
 using System.Globalization;
 using Devlane.Api.Common;
 using Devlane.Application.Issues;
@@ -18,40 +19,44 @@ public sealed class SearchController(
 {
     /// <summary>API: tìm kiếm trong workspace.</summary>
     [HttpGet("api/workspaces/{slug}/search/")]
-    public Task<IResult> Search([FromRoute] string slug) =>
-        Run(HttpContext, async () =>
+    [IssueErrors("Search failed")]
+    [ErrorResponse(IssueError.Denied, 403, "Forbidden")]
+    public async Task<IResult> Search([FromRoute] string slug)
+    {
+        Guid? pid = null;
+        var raw = Request.Query["project_id"].ToString();
+        if (raw != "")
         {
-            Guid? pid = null;
-            var raw = Request.Query["project_id"].ToString();
-            if (raw != "")
+            if (!Guid.TryParse(raw, out var g))
             {
-                if (!Guid.TryParse(raw, out var g))
-                {
-                    return Err(400, "Invalid project ID");
-                }
-                pid = g;
+                return Err(400, "Invalid project ID");
             }
-            var res = await searchService.SearchAsync(slug, Request.Query["query"].ToString(), pid, HttpContext.Me().Id, HttpContext.RequestAborted);
-            return Results.Ok(new { results = res.ToJson() });
-        }, "Search failed", (IssueError.Denied, 403, "Forbidden"));
+            pid = g;
+        }
+        var res = await searchService.SearchAsync(slug, Request.Query["query"].ToString(), pid, HttpContext.Me().Id, HttpContext.RequestAborted);
+        return Results.Ok(new { results = res.ToJson() });
+    }
 
     /// <summary>API: liệt kê mục truy cập gần đây.</summary>
     [HttpGet("api/workspaces/{slug}/recent-visits/")]
-    public Task<IResult> ListRecentVisits([FromRoute] string slug) =>
-        Run(HttpContext, async () =>
+    [IssueErrors("Failed to list recent visits")]
+    [ErrorResponse(IssueError.WorkspaceDenied, 404, "Not found")]
+    public async Task<IResult> ListRecentVisits([FromRoute] string slug)
+    {
+        var limit = 20;
+        if (int.TryParse(Request.Query["limit"], out var n) && n > 0 && n <= 100)
         {
-            var limit = 20;
-            if (int.TryParse(Request.Query["limit"], out var n) && n > 0 && n <= 100)
-            {
-                limit = n;
-            }
-            return Results.Ok(await recentVisitService.ListWithDetailsAsync(slug, HttpContext.Me().Id, limit, HttpContext.RequestAborted));
-        }, "Failed to list recent visits", (IssueError.WorkspaceDenied, 404, "Not found"));
+            limit = n;
+        }
+        return Results.Ok(await recentVisitService.ListWithDetailsAsync(slug, HttpContext.Me().Id, limit, HttpContext.RequestAborted));
+    }
 
     /// <summary>API: ghi nhận một lượt truy cập.</summary>
     [HttpPost("api/workspaces/{slug}/recent-visits/")]
-    public Task<IResult> RecordVisit([FromRoute] string slug) =>
-        Run(HttpContext, async () =>
+    [IssueErrors("Failed to record visit", NotFound = "Not found")]
+    [ErrorResponse(IssueError.WorkspaceDenied, 404, "Not found")]
+    [ErrorResponse(IssueError.PageNotFound, 404, "Not found")]
+    public async Task<IResult> RecordVisit([FromRoute] string slug)
     {
         var b = await Body.ReadAsync(HttpContext);
         if (b is null)
@@ -67,6 +72,5 @@ public sealed class SearchController(
         }
         await recentVisitService.RecordVisitAsync(slug, HttpContext.Me().Id, name, eid, pid, HttpContext.RequestAborted);
         return Results.NoContent();
-    }, "Failed to record visit",
-        (IssueError.WorkspaceDenied, 404, "Not found"), (IssueError.IssueNotFound, 404, "Not found"), (IssueError.Denied, 404, "Not found"), (IssueError.PageNotFound, 404, "Not found"));
+    }
 }

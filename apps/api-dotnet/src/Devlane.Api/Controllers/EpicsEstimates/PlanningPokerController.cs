@@ -1,3 +1,4 @@
+using Devlane.Api.Errors;
 using System.Globalization;
 using System.Text.Json;
 using Devlane.Api.Common;
@@ -17,6 +18,7 @@ public sealed class PlanningPokerController : EpicsEstimatesControllerBase
 {
     /// <summary>API: lấy trạng thái planning poker.</summary>
     [HttpGet("api/workspaces/{slug}/projects/{projectId}/issues/{pk}/poker/")]
+    [EpicEstimateErrors(PokerFailed)]
     public Task<IResult> GetPoker(
         [FromRoute] string slug,
         [FromRoute] string projectId,
@@ -26,6 +28,7 @@ public sealed class PlanningPokerController : EpicsEstimatesControllerBase
 
     /// <summary>API: bắt đầu vòng poker.</summary>
     [HttpPost("api/workspaces/{slug}/projects/{projectId}/issues/{pk}/poker/start/")]
+    [EpicEstimateErrors(PokerFailed)]
     public Task<IResult> Start(
         [FromRoute] string slug,
         [FromRoute] string projectId,
@@ -35,6 +38,7 @@ public sealed class PlanningPokerController : EpicsEstimatesControllerBase
 
     /// <summary>API: lật bài.</summary>
     [HttpPost("api/workspaces/{slug}/projects/{projectId}/issues/{pk}/poker/reveal/")]
+    [EpicEstimateErrors(PokerFailed)]
     public Task<IResult> Reveal(
         [FromRoute] string slug,
         [FromRoute] string projectId,
@@ -44,6 +48,7 @@ public sealed class PlanningPokerController : EpicsEstimatesControllerBase
 
     /// <summary>API: bắt đầu lại vòng poker.</summary>
     [HttpPost("api/workspaces/{slug}/projects/{projectId}/issues/{pk}/poker/restart/")]
+    [EpicEstimateErrors(PokerFailed)]
     public Task<IResult> Restart(
         [FromRoute] string slug,
         [FromRoute] string projectId,
@@ -53,6 +58,7 @@ public sealed class PlanningPokerController : EpicsEstimatesControllerBase
 
     /// <summary>API: rút lại phiếu bầu.</summary>
     [HttpDelete("api/workspaces/{slug}/projects/{projectId}/issues/{pk}/poker/vote/")]
+    [EpicEstimateErrors(PokerFailed)]
     public Task<IResult> RetractVote(
         [FromRoute] string slug,
         [FromRoute] string projectId,
@@ -62,43 +68,43 @@ public sealed class PlanningPokerController : EpicsEstimatesControllerBase
 
     /// <summary>API: bỏ phiếu.</summary>
     [HttpPut("api/workspaces/{slug}/projects/{projectId}/issues/{pk}/poker/vote/")]
-    public Task<IResult> Vote(
+    [EpicEstimateErrors(PokerFailed)]
+    public async Task<IResult> Vote(
         [FromRoute] string slug,
         [FromRoute] string projectId,
         [FromRoute] string pk
-    ) =>
-        Run(HttpContext, PokerFailed, async () =>
+    )
+    {
+        if (!Parse(projectId, out var p))
         {
-            if (!Parse(projectId, out var p))
-            {
-                return Err(400, "Invalid project id");
-            }
-            if (!Parse(pk, out var i))
-            {
-                return Err(400, "Invalid issue id");
-            }
-            var v = await ValueAsync(HttpContext);
-            return Results.Ok(await HttpContext.RequestServices.GetRequiredService<PokerService>().VoteAsync(slug, p, i, HttpContext.Me().Id, v, HttpContext.RequestAborted));
-        });
+            return Err(400, "Invalid project id");
+        }
+        if (!Parse(pk, out var i))
+        {
+            return Err(400, "Invalid issue id");
+        }
+        var v = await ValueAsync(HttpContext);
+        return Results.Ok(await HttpContext.RequestServices.GetRequiredService<PokerService>().VoteAsync(slug, p, i, HttpContext.Me().Id, v, HttpContext.RequestAborted));
+    }
 
     /// <summary>API: chốt giá trị ước lượng.</summary>
     [HttpPost("api/workspaces/{slug}/projects/{projectId}/issues/{pk}/poker/finalize/")]
-    public Task<IResult> Finalize(
+    [EpicEstimateErrors(PokerFailed)]
+    public async Task<IResult> Finalize(
         [FromRoute] string slug,
         [FromRoute] string projectId,
         [FromRoute] string pk
-    ) =>
-        Run(HttpContext, PokerFailed, async () =>
+    )
+    {
+        if (!Parse(projectId, out var p))
         {
-            if (!Parse(projectId, out var p))
-            {
-                return Err(400, "Invalid project id");
-            }
-            if (!Parse(pk, out var i))
-            {
-                return Err(400, "Invalid issue id");
-            }
-            var v = await ValueAsync(HttpContext);
-            return Results.Ok(await HttpContext.RequestServices.GetRequiredService<PokerService>().FinalizeAsync(slug, p, i, HttpContext.Me().Id, v, HttpContext.RequestAborted));
-        });
+            return Err(400, "Invalid project id");
+        }
+        if (!Parse(pk, out var i))
+        {
+            return Err(400, "Invalid issue id");
+        }
+        var v = await ValueAsync(HttpContext);
+        return Results.Ok(await HttpContext.RequestServices.GetRequiredService<PokerService>().FinalizeAsync(slug, p, i, HttpContext.Me().Id, v, HttpContext.RequestAborted));
+    }
 }

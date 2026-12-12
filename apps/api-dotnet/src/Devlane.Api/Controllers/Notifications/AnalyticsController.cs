@@ -1,3 +1,4 @@
+using Devlane.Api.Errors;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -25,50 +26,48 @@ public sealed class AnalyticsController(
 {
     /// <summary>API: lấy số liệu phân tích workspace.</summary>
     [HttpGet("api/workspaces/{slug}/analytics/")]
-    public Task<IResult> GetWorkspaceAnalytics([FromRoute] string slug) =>
-        Run(HttpContext, async () =>
-        Results.Ok((await analyticsService.WorkspaceAsync(slug, HttpContext.Me().Id, HttpContext.RequestAborted)).ToJson()), "Internal server error", e => AnalyticsMap(e, false));
+    [AnalyticsErrors("Internal server error")]
+    public async Task<IResult> GetWorkspaceAnalytics([FromRoute] string slug) =>
+        Results.Ok((await analyticsService.WorkspaceAsync(slug, HttpContext.Me().Id, HttpContext.RequestAborted)).ToJson());
 
     /// <summary>API: xuất số liệu workspace ra CSV.</summary>
     [HttpGet("api/workspaces/{slug}/analytics/export/")]
-    public Task<IResult> ExportWorkspaceAnalytics([FromRoute] string slug) =>
-        Run(HttpContext, async () =>
-        {
-            var rows = await analyticsService.ExportWorkspaceAsync(slug, HttpContext.Me().Id, HttpContext.RequestAborted);
-            var safe = slug.Replace("\"", "").Replace("\n", "").Replace("\r", "");
-            return Csv($"workspace-{safe}-analytics-{DateTime.Now:yyyy-MM-dd}.csv", "Issue ID", rows);
-        }, "Failed to fetch workspace data", e => AnalyticsMap(e, false));
+    [AnalyticsErrors("Failed to fetch workspace data")]
+    public async Task<IResult> ExportWorkspaceAnalytics([FromRoute] string slug)
+    {
+        var rows = await analyticsService.ExportWorkspaceAsync(slug, HttpContext.Me().Id, HttpContext.RequestAborted);
+        var safe = slug.Replace("\"", "").Replace("\n", "").Replace("\r", "");
+        return Csv($"workspace-{safe}-analytics-{DateTime.Now:yyyy-MM-dd}.csv", "Issue ID", rows);
+    }
 
     /// <summary>API: lấy số liệu phân tích project.</summary>
     [HttpGet("api/workspaces/{slug}/projects/{projectId}/analytics/")]
-    public Task<IResult> GetProjectAnalytics(
+    [AnalyticsErrors("Internal server error")]
+    public async Task<IResult> GetProjectAnalytics(
         [FromRoute] string slug,
         [FromRoute] string projectId
     )
     {
         if (!Guid.TryParse(projectId, out var pid))
         {
-            return Task.FromResult(Er(400, "invalid project ID"));
+            return Er(400, "invalid project ID");
         }
-        return Run(HttpContext, async () => Results.Ok((await analyticsService.ProjectAsync(slug, pid, HttpContext.Me().Id, HttpContext.RequestAborted)).ToJson()),
-            "Internal server error", e => AnalyticsMap(e, true));
+        return Results.Ok((await analyticsService.ProjectAsync(slug, pid, HttpContext.Me().Id, HttpContext.RequestAborted)).ToJson());
     }
 
     /// <summary>API: xuất số liệu project ra CSV.</summary>
     [HttpGet("api/workspaces/{slug}/projects/{projectId}/analytics/export/")]
-    public Task<IResult> ExportProjectAnalytics(
+    [AnalyticsErrors("Failed to fetch project data")]
+    public async Task<IResult> ExportProjectAnalytics(
         [FromRoute] string slug,
         [FromRoute] string projectId
     )
     {
         if (!Guid.TryParse(projectId, out var pid))
         {
-            return Task.FromResult(Er(400, "invalid project ID"));
+            return Er(400, "invalid project ID");
         }
-        return Run(HttpContext, async () =>
-        {
-            var rows = await analyticsService.ExportProjectAsync(slug, pid, HttpContext.Me().Id, HttpContext.RequestAborted);
-            return Csv($"project-{pid}-analytics-{DateTime.Now:yyyy-MM-dd}.csv", "Project Issue ID", rows);
-        }, "Failed to fetch project data", e => AnalyticsMap(e, true));
+        var rows = await analyticsService.ExportProjectAsync(slug, pid, HttpContext.Me().Id, HttpContext.RequestAborted);
+        return Csv($"project-{pid}-analytics-{DateTime.Now:yyyy-MM-dd}.csv", "Project Issue ID", rows);
     }
 }

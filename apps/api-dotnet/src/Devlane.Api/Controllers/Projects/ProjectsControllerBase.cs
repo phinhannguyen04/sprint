@@ -13,46 +13,12 @@ public abstract class ProjectsControllerBase : ControllerBase
 {
     /// <summary>Trả về lỗi JSON với mã trạng thái.</summary>
     protected static IResult Err(int status, string msg) => ApiResults.Err(status, msg);
-    /// <summary>Bảng ánh xạ các lỗi project sang 404.</summary>
-    protected static (ProjectError, int, string)[] Nf(string msg) => [(ProjectError.NotFound, 404, msg), (ProjectError.Forbidden, 404, msg)];
     /// <summary>Trả về phản hồi 200 với dữ liệu.</summary>
     protected static IResult Ok(Dictionary<string, object?> d) => Results.Ok(d);
     /// <summary>Chuyển danh sách sang JSON và trả về 200.</summary>
     protected static IResult List<T>(IEnumerable<T> xs, Func<T, Dictionary<string, object?>> f) => Results.Ok(xs.Select(f).ToList());
-    /// <summary>Chạy một action và chuyển lỗi project thành phản hồi theo bảng ánh xạ.</summary>
-    protected static async Task<IResult> Run(Func<Task<IResult>> f, string fail, params (ProjectError Code, int Status, string Msg)[] map)
-    {
-        try
-        {
-            return await f();
-        }
-        catch (BadBody b)
-        {
-            return Results.Json(new { error = b.Message, detail = b.Detail }, statusCode: 400);
-        }
-        catch (ProjectException e)
-        {
-            foreach (var m in map)
-            {
-                if (m.Code == e.Code)
-                {
-                    return Err(m.Status, m.Msg);
-                }
-            }
-            return Err(500, fail);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            Console.Error.WriteLine($"[projects] {fail}: {ex}");
-            return Err(500, fail);
-        }
-    }
-    /// <summary>Gộp nhiều bảng ánh xạ lỗi.</summary>
-    protected static (ProjectError, int, string)[] Cat(params (ProjectError, int, string)[][] parts) => parts.SelectMany(p => p).ToArray();
     /// <summary>Trả về lỗi 400.</summary>
     protected static IResult Invalid(string what) => Err(400, what);
-    protected static readonly (ProjectError, int, string) Bad400Ident = (ProjectError.IdentifierTooLong, 400, "project identifier must be at most 7 characters");
-    protected static readonly (ProjectError, int, string) Bad400Net = (ProjectError.InvalidNetwork, 400, "network must be public or secret");
     /// <summary>Reads the shared create/update project fields (Go applied identical emoji/icon_prop rules to both).</summary>
     protected static ProjectPatch ReadPatch(Body b, bool update)
     {
@@ -121,7 +87,7 @@ public abstract class ProjectsControllerBase : ControllerBase
         p.LeadSet || p.AssigneeSet || p.GuestViewAllFeatures is not null || p.Network is not null || p.ModuleView is not null ||
         p.CycleView is not null || p.IssueViewsView is not null || p.PageView is not null || p.IntakeView is not null || p.IsTimeTrackingEnabled is not null;
     /// <summary>Lưu trữ hoặc bỏ lưu trữ project.</summary>
-    protected static Task<IResult> SetArchived(string slug, string projectId, bool archived, ProjectService s, HttpContext c) => Run(async () =>
+    protected static async Task<IResult> SetArchived(string slug, string projectId, bool archived, ProjectService s, HttpContext c)
     {
         if (!Guid.TryParse(projectId, out var pid))
         {
@@ -129,7 +95,7 @@ public abstract class ProjectsControllerBase : ControllerBase
         }
         await s.SetArchivedAsync(slug, pid, c.Me().Id, archived, c.RequestAborted);
         return Results.NoContent();
-    }, "Failed to update project", Nf("Project not found"));
+    }
     /// <summary>Đọc mảng states từ body để sắp xếp.</summary>
     protected static List<(string Id, double Seq)> ReadStatesArray(Body b)
     {
@@ -144,8 +110,4 @@ public abstract class ProjectsControllerBase : ControllerBase
         }
         return list;
     }
-    protected static (ProjectError, int, string)[] FavMap => [
-        (ProjectError.FavWorkspace, 404, "Not found"), (ProjectError.FavForbidden, 404, "Not found"), (ProjectError.FavNotFound, 404, "Not found"),
-        (ProjectError.FavBadEntity, 400, "unsupported favorite entity type"), (ProjectError.FavBadParent, 400, "parent must be one of your folders"),
-        (ProjectError.FavBadName, 400, "name is required")];
 }

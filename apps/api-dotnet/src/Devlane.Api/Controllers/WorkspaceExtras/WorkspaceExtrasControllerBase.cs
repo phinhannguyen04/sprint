@@ -41,61 +41,6 @@ public abstract class WorkspaceExtrasControllerBase : ControllerBase
             return null;
         }
     }
-    /// <summary>Chạy một action và chuyển ngoại lệ thành phản hồi theo hàm ánh xạ.</summary>
-    protected static async Task<IResult> Run(Func<Task<IResult>> action, string failMsg, Func<Exception, IResult?>? map = null)
-    {
-        try
-        {
-            return await action();
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception e)
-        {
-            var r = map?.Invoke(e);
-            if (r is null)
-            {
-                Console.Error.WriteLine($"workspace-extras: {failMsg}: {e}");
-            }
-            return r ?? Er(500, failMsg);
-        }
-    }
-    // Go: ErrWorkspaceNotFound/Forbidden -> 404 "Workspace not found".
-    /// <summary>Ánh xạ lỗi workspace thành 404.</summary>
-    protected static IResult? Ws404(Exception e) =>
-        e is WorkspaceException { Code: WsError.NotFound or WsError.Forbidden } ? Er(404, "Workspace not found") : null;
-    /// <summary>Ánh xạ lỗi thành viên thành phản hồi HTTP.</summary>
-    protected static IResult? MemberMap(Exception e) => Ws404(e) ?? e switch
-    {
-        ExtrasException { Code: ExError.MemberNotFound } => Er(404, "Member not found"),
-        ExtrasException { Code: ExError.InvalidRole } => Er(400, "Invalid role"),
-        _ => null,
-    };
-    /// <summary>Ánh xạ lỗi lời mời thành phản hồi HTTP.</summary>
-    protected static IResult? InviteMap(Exception e) => Ws404(e) ?? e switch
-    {
-        ExtrasException { Code: ExError.InviteNotFound } => Er(404, "Invite not found"),
-        ExtrasException { Code: ExError.InvalidRole } => Er(400, "Invalid role"),
-        _ => null,
-    };
-    /// <summary>Ánh xạ lỗi token workspace thành phản hồi HTTP.</summary>
-    protected static IResult? WsTokenMap(Exception e) => e switch
-    {
-        WorkspaceException { Code: WsError.NotFound } => Er(404, "Workspace not found"),
-        WorkspaceException { Code: WsError.Forbidden } => Er(403, "Admin access required"),
-        ExtrasException { Code: ExError.TokenNotFound } => Er(404, "Token not found"),
-        _ => null,
-    };
-    /// <summary>Ánh xạ lỗi webhook thành phản hồi HTTP.</summary>
-    protected static IResult? HookMap(Exception e) => e is not ExtrasException x ? null : x.Code switch
-    {
-        ExError.WebhookForbidden => Er(403, "only workspace admins can manage webhooks"),
-        ExError.WebhookWorkspace or ExError.WebhookNotFound => Er(404, "Not found"),
-        ExError.WebhookBadUrl => Er(400, "webhook url must be a public http(s) URL"),
-        _ => null,
-    };
     /// <summary>Chuyển API token thành object JSON, không lộ chuỗi token.</summary>
     protected static object TokenJson(ApiToken t) => new
     {
@@ -144,12 +89,5 @@ public abstract class WorkspaceExtrasControllerBase : ControllerBase
         description = b.Description ?? "",
         expired_at = expiredAt is null ? (DateTime?)null : DateTime.SpecifyKind(expiredAt.Value, DateTimeKind.Utc),
         message = "Copy this token now; it will not be shown again.",
-    };
-    /// <summary>Ánh xạ lỗi tham gia workspace thành phản hồi HTTP.</summary>
-    protected static IResult? JoinMap(Exception e) => e switch
-    {
-        WorkspaceException { Code: WsError.NotFound } => Er(404, "Workspace not found"),
-        ExtrasException { Code: ExError.InviteNotFound } => Er(404, "Invite not found or already accepted"),
-        _ => null,
     };
 }

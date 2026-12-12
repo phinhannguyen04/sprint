@@ -53,38 +53,6 @@ public abstract class IntegrationsControllerBase : ControllerBase
             return null;
         }
     }
-    /// <summary>Chuyển lỗi tích hợp thành phản hồi HTTP.</summary>
-    protected static IResult MapError(IntegrationException e) => e.Code switch
-    {
-        IntError.NotFound or IntError.RepoSyncNotFound or IntError.IssueLinkNotFound => Err(404, "Not found"),
-        IntError.AlreadyInstalled or IntError.RepoSyncExists => Err(409, e.Message),
-        IntError.InvalidPrUrl or IntError.PrRepoMismatch or IntError.BadRequest => Err(400, e.Message),
-        IntError.AppNotConfigured => Err(503, e.Message),
-        IntError.InstallationFetch => Err(502, e.Message),
-        IntError.Workspace or IntError.Project => Err(404, "Workspace or project not found"),
-        _ => Results.Json(new { error = "Integration request failed", detail = e.Message }, statusCode: 500),
-    };
-    /// <summary>Chạy một action và chuyển ngoại lệ thành phản hồi HTTP.</summary>
-    protected static async Task<IResult> Run(HttpContext c, Func<Task<IResult>> f)
-    {
-        try
-        {
-            return await f();
-        }
-        catch (IntegrationException e)
-        {
-            return MapError(e);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception e)
-        {
-            c.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Integrations").LogError(e, "integration request failed");
-            return Results.Json(new { error = "Integration request failed", detail = "internal error" }, statusCode: 500);
-        }
-    }
     /// <summary>Chuyển hướng về trang cài đặt của web kèm kết quả kết nối.</summary>
     protected static IResult Redirect(AppConfig cfg, string slug, string provider, string errMsg)
     {
@@ -92,28 +60,6 @@ public abstract class IntegrationsControllerBase : ControllerBase
         target += slug != "" ? "/" + Uri.EscapeDataString(slug) + "/settings" : "/";
         target += "?" + (errMsg != "" ? "error=" + Q(errMsg) : "connected=" + Q(provider)) + "&section=integrations";
         return Results.Redirect(target, permanent: false, preserveMethod: true);
-    }
-    /// <summary>Chạy một action nhập dữ liệu và chuyển lỗi thành phản hồi HTTP.</summary>
-    protected static async Task<IResult> ImportRun(Func<Task<IResult>> f, HttpContext c)
-    {
-        try
-        {
-            return await f();
-        }
-        catch (ImportException e)
-        {
-            return e.Code switch
-            {
-                ImpError.Forbidden => Err(403, e.Message),
-                ImpError.Workspace or ImpError.NotFound => Err(404, "Not found"),
-                _ => Err(400, e.Message),
-            };
-        }
-        catch (Exception e) when (e is not OperationCanceledException)
-        {
-            c.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Importer").LogError(e, "import failed");
-            return Err(500, "Import failed");
-        }
     }
     /// <summary>Xoá một cookie tạm.</summary>
     protected static void ClearCookie(HttpContext c, string name) =>

@@ -15,45 +15,6 @@ public abstract class IssuesControllerBase : ControllerBase
     protected static IResult Err(int status, string msg) => ApiResults.Err(status, msg);
     /// <summary>Trả về lỗi 400 kèm chi tiết.</summary>
     protected static IResult Detail(string error, string? detail) => Results.Json(new { error, detail }, statusCode: 400);
-    protected static readonly (IssueError, int, string)[] None = [];
-    /// <summary>Chạy một action và chuyển lỗi issue thành phản hồi theo bảng ánh xạ.</summary>
-    protected static async Task<IResult> Run(HttpContext c, Func<Task<IResult>> f, string fail, params (IssueError Code, int Status, string Msg)[] map)
-    {
-        try
-        {
-            return await f();
-        }
-        catch (BadBody b)
-        {
-            return Results.Json(new { error = b.Message, detail = b.Detail }, statusCode: 400);
-        }
-        catch (IssueException e)
-        {
-            foreach (var m in map)
-            {
-                if (m.Code == e.Code)
-                {
-                    return Err(m.Status, m.Msg);
-                }
-            }
-            return Err(500, fail);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            c.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Issues").LogError(ex, "{Fail}", fail);
-            return Err(500, fail);
-        }
-    }
-    /// <summary>Bảng ánh xạ các lỗi không tìm thấy sang 404.</summary>
-    protected static (IssueError, int, string)[] Nf(string msg) => [(IssueError.Denied, 404, msg), (IssueError.IssueNotFound, 404, msg)];
-    protected static (IssueError, int, string)[] Invalid =>
-    [
-        (IssueError.InvalidState, 400, "invalid state for project"), (IssueError.InvalidLabel, 400, "invalid label for project"),
-        (IssueError.InvalidParent, 400, "invalid parent for project"), (IssueError.InvalidAssignee, 400, "assignee is not a workspace member"),
-        (IssueError.InvalidPriority, 400, "invalid priority"),
-    ];
-    /// <summary>Gộp nhiều bảng ánh xạ lỗi.</summary>
-    protected static (IssueError, int, string)[] Cat(params (IssueError, int, string)[][] parts) => parts.SelectMany(p => p).ToArray();
     /// <summary>Đọc tham số phân trang limit và offset.</summary>
     protected static (int Limit, int Offset) Paging(HttpContext c)
     {
@@ -90,7 +51,6 @@ public abstract class IssuesControllerBase : ControllerBase
         err = null;
         return true;
     }
-    protected static readonly (IssueError, int, string)[] CommentNf = [(IssueError.Denied, 404, "Not found"), (IssueError.CommentNotFound, 404, "Not found")];
     /// <summary>Đọc danh sách issue_ids từ body cho thao tác hàng loạt.</summary>
     protected static async Task<(List<Guid>? Ids, Body? Body)> BulkIds(HttpContext c)
     {

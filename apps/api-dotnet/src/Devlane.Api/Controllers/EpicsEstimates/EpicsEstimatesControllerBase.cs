@@ -18,31 +18,6 @@ public abstract class EpicsEstimatesControllerBase : ControllerBase
     protected static IResult Err(int status, string msg) => ApiResults.Err(status, msg);
     /// <summary>Trả về lỗi 400 kèm chi tiết.</summary>
     protected static IResult Bad(string msg, string? detail = null) => Results.Json(new { error = msg, detail }, statusCode: 400);
-    /// <summary>Chạy một action và chuyển ngoại lệ thành phản hồi HTTP.</summary>
-    protected static async Task<IResult> Run(HttpContext c, string fail, Func<Task<IResult>> f)
-    {
-        try
-        {
-            return await f();
-        }
-        catch (BadBody b)
-        {
-            return Results.Json(new { error = b.Message, detail = b.Detail }, statusCode: 400);
-        }
-        catch (EeException e)
-        {
-            return Err(e.Status, e.Message);
-        }
-        catch (ProjectException)
-        {
-            return Err(404, "Not found");
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            c.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("EpicsEstimates").LogError(ex, "{Fail}", fail);
-            return Err(500, fail);
-        }
-    }
     /// <summary>Phân tích chuỗi thành Guid.</summary>
     protected static bool Parse(string s, out Guid g) => Guid.TryParse(s, out g);
     /// <summary>Lấy một Guid tuỳ chọn từ body, ném lỗi nếu sai định dạng.</summary>
@@ -111,19 +86,18 @@ public abstract class EpicsEstimatesControllerBase : ControllerBase
     }
     protected const string PokerFailed = "Planning poker request failed";
     /// <summary>Khung chung cho action poker: kiểm tra id rồi gọi service.</summary>
-    protected static Task<IResult> Go(HttpContext c, string slug, string projectId, string pk, Func<PokerService, Guid, Guid, Guid, Task<Dictionary<string, object?>>> f) =>
-        Run(c, PokerFailed, async () =>
+    protected static async Task<IResult> Go(HttpContext c, string slug, string projectId, string pk, Func<PokerService, Guid, Guid, Guid, Task<Dictionary<string, object?>>> f)
+    {
+        if (!Parse(projectId, out var p))
         {
-            if (!Parse(projectId, out var p))
-            {
-                return Err(400, "Invalid project id");
-            }
-            if (!Parse(pk, out var i))
-            {
-                return Err(400, "Invalid issue id");
-            }
-            return Results.Ok(await f(c.RequestServices.GetRequiredService<PokerService>(), p, i, c.Me().Id));
-        });
+            return Err(400, "Invalid project id");
+        }
+        if (!Parse(pk, out var i))
+        {
+            return Err(400, "Invalid issue id");
+        }
+        return Results.Ok(await f(c.RequestServices.GetRequiredService<PokerService>(), p, i, c.Me().Id));
+    }
     /// <summary>Lấy trường value bắt buộc từ body.</summary>
     protected static async Task<string> ValueAsync(HttpContext c)
     {
